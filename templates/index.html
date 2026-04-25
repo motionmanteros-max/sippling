@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voronoi Effect App</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+      body {
+        background: #181818;
+        color: #f0f0f0;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+      }
+      h1, h2, label {
+        color: #f0f0f0;
+      }
+      .main-layout {
+        display: flex;
+        flex-direction: row;
+        gap: 32px;
+        justify-content: center;
+        align-items: flex-start;
+        margin: 30px auto 0 auto;
+        max-width: 1100px;
+        width: 95%;
+      }
+      @media (max-width: 900px) {
+        .main-layout {
+          flex-direction: column;
+          gap: 18px;
+          align-items: stretch;
+        }
+      }
+      #mainControls {
+        flex: 1 1 340px;
+        max-width: 380px;
+        background: #20242a;
+        border-radius: 8px;
+        padding: 24px 20px 20px 20px;
+        box-shadow: 0 2px 16px #0004;
+        margin-bottom: 0;
+      }
+      .controls {
+        margin-bottom: 18px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .controls label {
+        flex: 1 1 140px;
+        min-width: 120px;
+      }
+      .controls input, .controls select {
+        flex: 2 1 180px;
+      }
+      input[type="file"], input[type="number"], select, input[type="color"] {
+        background: #23272b;
+        color: #f0f0f0;
+        border: 1px solid #444;
+        border-radius: 4px;
+        padding: 6px 10px;
+        margin-left: 0;
+      }
+      input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button {
+        filter: invert(1);
+      }
+      button {
+        background: #1976d2;
+        color: #fff;
+        border: none;
+        padding: 10px 22px;
+        border-radius: 4px;
+        font-size: 1em;
+        margin-bottom: 12px;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      button:hover {
+        background: #1565c0;
+      }
+      #previewSection {
+        flex: 1 1 400px;
+        max-width: 520px;
+        background: #20242a;
+        border-radius: 8px;
+        padding: 24px 20px 20px 20px;
+        box-shadow: 0 2px 16px #0004;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      #previewSection h2 {
+        margin-top: 0;
+        margin-bottom: 14px;
+        color: #9efcba;
+        font-size: 1.2em;
+        letter-spacing: 0.5px;
+      }
+      #previewArea {
+        background: #23272b;
+        border: 1px solid #333;
+        border-radius: 6px;
+        padding: 12px;
+        min-height: 120px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      #previewImage {
+        max-width: 100%;
+        max-height: 300px;
+        display: block;
+        margin: 0 auto;
+        border-radius: 4px;
+        background: #23272b;
+        border: 1px solid #333;
+      }
+      #previewError {
+        color: #ff4c4c;
+        margin-top: 6px;
+        font-weight: bold;
+      }
+      #status, #outputLink {
+        margin-top: 10px;
+        color: #f0f0f0;
+      }
+    </style>
+  </head>
+  <body>
+      <h1>Voronoi Effect Web App</h1>
+      <div class="main-layout">
+        <div id="mainControls">
+          <div class="controls" id="controlsHeader">
+            <span class="controls-header">Controls</span>
+          </div>
+        <div class="controls">
+            <label for="fileInput">Choose File(s) for Processing:</label>
+            <input type="file" id="fileInput" multiple>
+        </div>
+        <div class="controls">
+            <label for="threshold">Threshold (0-255):</label>
+            <input type="number" id="threshold" value="70" min="0" max="255">
+        </div>
+        <div class="controls">
+            <label for="numPointsFactor">Points Factor (e.g., 0.005):</label>
+            <input type="number" id="numPointsFactor" value="0.025" step="0.001" min="0.001">
+        </div>
+        <div class="controls">
+            <label for="useLBG">
+                <input type="checkbox" id="useLBG" checked> Use LBG Stippling (adaptive, hexagonal pattern)
+            </label>
+            <div id="lbgControls" class="lbg-controls">
+                <div>
+                    <label for="lbgIterations">Iterations:</label>
+                    <input type="number" id="lbgIterations" value="50" min="10" max="100" class="number-input">
+                </div>
+                <div>
+                    <label for="lbgWeightFactor">Weight Factor:</label>
+                    <input type="number" id="lbgWeightFactor" value="2.0" min="1.0" max="5.0" step="0.1" class="number-input">
+                </div>
+                <div>
+                    <label for="lbgRegularity">Regularity:</label>
+                    <input type="number" id="lbgRegularity" value="0.7" min="0" max="1" step="0.1" class="number-input">
+                </div>
+            </div>
+        </div>
+        <div class="controls">
+            <label for="rgbStippling">
+                <input type="checkbox" id="rgbStippling"> RGB Stippling (color cells)
+            </label>
+        </div>
+        <div class="controls">
+            <label for="lineThickness">Line Thickness:</label>
+            <input type="number" id="lineThickness" value="1" min="1">
+        </div>
+        <div class="controls">
+            <label for="outlineColor">Outline Color:</label>
+            <input type="color" id="outlineColor" value="#000000">
+        </div>
+        <div class="controls">
+            <label for="backgroundColor">Background Color:</label>
+            <input type="color" id="backgroundColor" value="#FFFFFF">
+        </div>
+        <div class="controls">
+            <label for="fillMethod">Cell Fill Method:</label>
+            <select id="fillMethod">
+                <option value="none" selected>None</option>
+                <option value="none">None</option>
+                <option value="fixed_color">Fixed Color</option>
+                <option value="color_at_point">Color at Original Point</option>
+            </select>
+        </div>
+        <div class="controls fill-method-controls">
+            <label for="fillColor">Fill Color (if Fixed):</label>
+            <input type="color" id="fillColor" value="#000000">
+        </div>
+        <div class="controls" id="kernelControls">
+            <label for="drawKernels">
+                <input type="checkbox" id="drawKernels" checked> Draw Kernels (Onion Cell Membranes)
+            </label>
+            <input type="number" id="kernelRadius" class="kernel-control" value="3" min="1" max="24" title="Kernel Radius (px)">
+            <input type="number" id="kernelScale" class="kernel-control" value="0.6" min="0.3" max="0.95" step="0.01" title="Kernel Scale (0.3-0.95)">
+            <input type="color" id="kernelColor" class="kernel-control" value="#FFFFFF" title="Kernel Color">
+        </div>
+        <div class="controls video-controls">
+            <label for="outputFps">Output FPS (for Video):</label>
+            <input type="number" id="outputFps" value="30" min="1">
+        </div>
+        <div class="controls gif-controls">
+            <label><input type="checkbox" id="outputGif"> Output as GIF (for image sequences)</label>
+        </div>
+        <button id="previewButton">Preview Changes</button>
+        <button id="processButton">Process</button>
+        <div id="status"></div>
+        <div id="outputLink"></div>
+      </div>
+      <div id="dragHandle" class="drag-handle" title="Resize controls panel" tabindex="0">
+        <svg class="drag-handle-icon" width="16" height="40" viewBox="0 0 16 40">
+          <polygon points="8,10 4,16 12,16" fill="#888" />
+          <polygon points="8,30 4,24 12,24" fill="#888" />
+        </svg>
+      </div>
+      <div id="previewSection">
+        <h2>Preview</h2>
+        <div id="previewArea">
+            <img id="previewImage" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Preview Area" />
+        </div>
+      </div>
+    </div>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    
+    <div style="text-align: center; margin-top: 30px; padding: 20px; background: #20242a; border-radius: 8px; max-width: 800px; margin-left: auto; margin-right: auto;">
+        <h2>Try Our New Interface</h2>
+        <p>Experience the improved Voronoi Stippling with our clean, modern interface:</p>
+        <a href="{{ url_for('voronoi_stippling_clean_page') }}" class="btn" style="display: inline-block; margin-top: 15px; padding: 10px 20px; background: #3498db; color: white; text-decoration: none; border-radius: 4px; font-weight: bold;">
+            Launch Clean Voronoi Stippling
+        </a>
+    </div>
+</body>
+</html>

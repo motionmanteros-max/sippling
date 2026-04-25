@@ -1,0 +1,3517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voronoi on Stippling</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #222;
+            color: #ddd;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .input-area, .control-area, .output-area {
+            background-color: #333;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+        }
+        .control-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="range"], input[type="number"], input[type="color"], select {
+            width: 100%;
+            padding: 8px;
+            border-radius: 4px;
+            background-color: #444;
+            color: #fff;
+            border: 1px solid #555;
+        }
+        input[type="checkbox"] {
+            margin-right: 8px;
+        }
+        .file-input {
+            width: 0.1px;
+            height: 0.1px;
+            opacity: 0;
+            overflow: hidden;
+            position: absolute;
+            z-index: -1;
+        }
+        .upload-label {
+            display: inline-block;
+            cursor: pointer;
+            margin: 10px 0;
+        }
+        .upload-button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            display: inline-block;
+        }
+        .upload-button:hover {
+            background-color: #45a049;
+        }
+        .upload-label:focus-within .upload-button {
+            outline: 2px solid #4CAF50;
+            outline-offset: 2px;
+        }
+        .preview-image {
+            max-width: 100%;
+            margin-top: 15px;
+            border-radius: 4px;
+        }
+        .process-result {
+            max-width: 100%;
+            margin-top: 15px;
+            text-align: center;
+        }
+        .process-result img {
+            max-width: 100%;
+            border-radius: 4px;
+        }
+        #progressContainer {
+            display: none;
+            margin-top: 15px;
+        }
+        #progressBar {
+            width: 0%;
+            height: 20px;
+            background-color: #4a88f5;
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+        .dropzone {
+            border: 2px dashed #ccc;
+            border-radius: 5px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        .dropzone.drag-over {
+            border-color: #4CAF50;
+            background-color: rgba(76, 175, 80, 0.1);
+            box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.3);
+        }
+        .dropzone.active {
+            border-color: #4a88f5;
+            background-color: #333;
+        }
+        .tab-container {
+            margin-bottom: 20px;
+        }
+        .tab {
+            overflow: hidden;
+            background-color: #333;
+            border-radius: 8px 8px 0 0;
+        }
+        .tab button {
+            background-color: #444;
+            float: left;
+            border: none;
+            outline: none;
+            cursor: pointer;
+            padding: 12px 20px;
+            transition: 0.3s;
+            font-size: 16px;
+            margin-right: 5px;
+            border-radius: 8px 8px 0 0;
+        }
+        .tab button:hover {
+            background-color: #555;
+        }
+        .tab button.active {
+            background-color: #4a88f5;
+        }
+        .tabcontent {
+            display: none;
+            padding: 20px;
+            background-color: #333;
+            border-radius: 0 0 8px 8px;
+            animation: fadeEffect 1s;
+        }
+        @keyframes fadeEffect {
+            from {opacity: 0;}
+            to {opacity: 1;}
+        }
+        .result-tabs {
+            margin-top: 20px;
+        }
+        .status-message {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .status-message.error {
+            background-color: rgba(255, 0, 0, 0.2);
+            color: #ff6b6b;
+        }
+        .status-message.success {
+            background-color: rgba(0, 255, 0, 0.2);
+            color: #6bff6b;
+        }
+        .sub-controls {
+            padding-left: 15px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Voronoi on Stippling</h1>
+            <p>Create artistic stippling with enhanced Voronoi cells</p>
+        </div>
+
+        <div class="input-area">
+            <h2>Upload Image</h2>
+            <div class="file-upload-container">
+                <div id="dropzone" class="dropzone">
+                    <p>Drag & drop your image here or</p>
+                    <label for="fileInput" class="upload-label">
+                        <span class="upload-button">Choose a file</span>
+                        <input type="file" 
+                               id="fileInput" 
+                               class="file-input" 
+                               accept="image/*,video/*" 
+                               aria-describedby="fileInputHelp">
+                    </label>
+                    <p id="fileInputHelp" class="help-text">Supported formats: JPG, PNG, GIF, MP4, WEBM</p>
+                </div>
+            </div>
+            <div id="previewContainer">
+                <h3>Preview</h3>
+                <div id="previewContent" role="region" aria-live="polite"></div>
+                <button id="clearPreviewBtn" type="button">Clear Preview</button>
+            </div>
+        </div>
+
+        <div class="control-area">
+            <h2>Effect Controls</h2>
+            <div class="preset-selector">
+                <label for="presetSelect">Style Preset:</label>
+                <select id="presetSelect" onchange="applyPreset(this.value)" aria-label="Select a style preset">
+                    <option value="">-- Select a preset --</option>
+                </select>
+                <span id="presetDescription" class="preset-description"></span>
+            </div>
+            <div class="tab" role="tablist" aria-label="Effect Controls">
+                <button class="tablinks active" 
+                        onclick="openTab(event, 'stippling')" 
+                        role="tab" 
+                        aria-selected="true" 
+                        aria-controls="stippling">
+                    Stippling
+                </button>
+                <button class="tablinks" 
+                        onclick="openTab(event, 'voronoi')" 
+                        role="tab" 
+                        aria-selected="false" 
+                        aria-controls="voronoi"
+                        tabindex="-1">
+                    Voronoi
+                </button>
+                <button class="tablinks" 
+                        onclick="openTab(event, 'colors')" 
+                        role="tab" 
+                        aria-selected="false" 
+                        aria-controls="colors"
+                        tabindex="-1">
+                    Colors
+                </button>
+                <button class="tablinks" 
+                        onclick="openTab(event, 'advanced')" 
+                        role="tab" 
+                        aria-selected="false" 
+                        aria-controls="advanced"
+                        tabindex="-1">
+                    Advanced
+                </button>
+            </div>
+
+            <div id="stippling" class="tabcontent" role="tabpanel" aria-labelledby="stippling-tab">
+                <div class="controls">
+                    <div class="control-group">
+                        <label for="numPointsSlider">Number of Points: <span id="numPointsValue">2000</span></label>
+                        <input type="range" id="numPointsSlider" min="500" max="10000" value="2000" step="100" 
+                               aria-labelledby="numPointsSlider numPointsValue" 
+                               aria-valuemin="500" aria-valuemax="10000" aria-valuenow="2000">
+                        <input type="number" id="numPointsInput" min="500" max="10000" value="2000" step="100" 
+                               aria-label="Number of points input" class="number-input">
+                    </div>
+                    <div class="control-group">
+                        <label for="lbgIterations">LBG Iterations: <span id="lbgIterationsValue">50</span></label>
+                        <input type="range" id="lbgIterations" min="10" max="100" value="50" step="5"
+                               aria-labelledby="lbgIterations lbgIterationsValue"
+                               aria-valuemin="10" aria-valuemax="100" aria-valuenow="50">
+                        <input type="number" id="lbgIterationsInput" min="10" max="100" value="50" step="5"
+                               aria-label="LBG iterations input" class="number-input">
+                    </div>
+                    <div class="control-group">
+                        <label for="lbgRegularity">Regularity: <span id="lbgRegularityValue">0.7</span></label>
+                        <input type="range" id="lbgRegularity" min="0" max="1" value="0.7" step="0.05"
+                               aria-labelledby="lbgRegularity lbgRegularityValue"
+                               aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.7" aria-valuetext="0.7">
+                        <input type="number" id="lbgRegularityInput" min="0" max="1" value="0.7" step="0.05"
+                               aria-label="Regularity input" class="number-input">
+                    </div>
+                    <div class="control-group">
+                        <label for="stippleSizeSlider">Stipple Size: <span id="stippleSizeValue">1.0</span></label>
+                        <input type="range" id="stippleSizeSlider" min="0.5" max="5" value="1.0" step="0.1"
+                               aria-labelledby="stippleSizeSlider stippleSizeValue"
+                               aria-valuemin="0.5" aria-valuemax="5" aria-valuenow="1.0">
+                        <input type="number" id="stippleSizeInput" min="0.5" max="5" value="1.0" step="0.1"
+                               aria-label="Stipple size input" class="number-input">
+                    </div>
+                    <div class="control-group">
+                        <label for="stippleSizeVariation">Size Variation: <span id="stippleSizeVariationValue">0.3</span></label>
+                        <input type="range" id="stippleSizeVariation" min="0" max="1" value="0.3" step="0.05"
+                               aria-labelledby="stippleSizeVariation stippleSizeVariationValue"
+                               aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.3">
+                        <input type="number" id="stippleSizeVariationInput" min="0" max="1" value="0.3" step="0.05"
+                               aria-label="Size variation input" class="number-input">
+                    </div>
+                    <div class="control-group">
+                        <label for="edgeEmphasis">Edge Emphasis: <span id="edgeEmphasisValue">1.0</span></label>
+                        <input type="range" id="edgeEmphasis" min="0" max="2" value="1.0" step="0.1"
+                               aria-labelledby="edgeEmphasis edgeEmphasisValue"
+                               aria-valuemin="0" aria-valuemax="2" aria-valuenow="1.0">
+                        <input type="number" id="edgeEmphasisInput" min="0" max="2" value="1.0" step="0.1"
+                               aria-label="Edge emphasis input" class="number-input">
+                    </div>
+                </div>
+            </div>
+
+            <div id="voronoi" class="tabcontent">
+                <div class="controls">
+                    <div class="control-group">
+                        <label for="thresholdSlider">Threshold:</label>
+                        <input type="range" id="thresholdSlider" min="0" max="255" value="100" step="1">
+                        <input type="number" id="thresholdInput" min="0" max="255" value="100" step="1">
+                    </div>
+                    <div class="control-group">
+                        <label for="lineThicknessSlider">Line Thickness:</label>
+                        <input type="range" id="lineThicknessSlider" min="0.5" max="5" value="1.0" step="0.1">
+                        <input type="number" id="lineThicknessInput" min="0.5" max="5" value="1.0" step="0.1">
+                    </div>
+                    <div class="control-group">
+                        <label for="fillMethod">Cell Fill Method:</label>
+                        <select id="fillMethod">
+                            <option value="fixed_color">Fixed Color</option>
+                            <option value="color_at_point">Color at Point</option>
+                            <option value="none">None</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label for="cellStippleRatio">Cell/Stipple Ratio:</label>
+                        <input type="range" id="cellStippleRatio" min="1" max="3" value="1.6" step="0.1">
+                        <input type="number" id="cellStippleRatioInput" min="1" max="3" value="1.6" step="0.1">
+                    </div>
+                    <div class="control-group">
+                        <label>
+                            <input type="checkbox" id="drawKernels" checked>
+                            Draw Kernels
+                        </label>
+                    </div>
+                    <div class="control-group kernel-controls">
+                        <label for="kernelRadiusSlider">Kernel Radius:</label>
+                        <input type="range" id="kernelRadiusSlider" min="1" max="10" value="3" step="1">
+                        <input type="number" id="kernelRadiusInput" min="1" max="10" value="3" step="1">
+                    </div>
+                    <div class="control-group kernel-controls">
+                        <label for="kernelScaleSlider">Kernel Scale:</label>
+                        <input type="range" id="kernelScaleSlider" min="0.1" max="1" value="0.6" step="0.05">
+                        <input type="number" id="kernelScaleInput" min="0.1" max="1" value="0.6" step="0.05">
+                    </div>
+                    <div class="control-group">
+                        <label>
+                            <input type="checkbox" id="enhancedDarkAreas" checked>
+                            Enhanced dark areas
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div id="colors" class="tabcontent">
+                <div class="controls">
+                    <div class="control-group">
+                        <label for="backgroundColorPicker">Background Color:</label>
+                        <input type="color" id="backgroundColorPicker" value="#333333">
+                    </div>
+                    <div class="control-group">
+                        <label for="outlineColorPicker">Outline Color:</label>
+                        <input type="color" id="outlineColorPicker" value="#FFFFFF">
+                    </div>
+                    <div class="control-group">
+                        <label for="fillColorPicker">Fill Color:</label>
+                        <input type="color" id="fillColorPicker" value="#FFFFFF">
+                    </div>
+                    <div class="control-group">
+                        <label for="kernelColorPicker">Kernel Color:</label>
+                        <input type="color" id="kernelColorPicker" value="#FFFFFF">
+                    </div>
+                    <div class="control-group">
+                        <label for="colorPalette">Color Palette:</label>
+                        <select id="colorPalette">
+                            <option value="original">Original</option>
+                            <option value="grayscale">Grayscale</option>
+                            <option value="vibrant">Vibrant</option>
+                            <option value="pastel">Pastel</option>
+                            <option value="monochrome">Monochrome</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>
+                            <input type="checkbox" id="rgbStippling">
+                            RGB Stippling
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div id="advanced" class="tabcontent">
+                <div class="controls">
+                    <div class="control-group">
+                        <label for="lbgWeightFactor">Weight Factor:</label>
+                        <input type="range" id="lbgWeightFactor" min="1" max="5" value="2.0" step="0.1">
+                        <input type="number" id="lbgWeightFactorInput" min="1" max="5" value="2.0" step="0.1">
+                    </div>
+                    <div class="control-group">
+                        <label for="gamma">Gamma:</label>
+                        <input type="range" id="gamma" min="0.1" max="3" value="1.0" step="0.1">
+                        <input type="number" id="gammaInput" min="0.1" max="3" value="1.0" step="0.1">
+                    </div>
+                    <div class="control-group">
+                        <label for="seed">Random Seed:</label>
+                        <input type="number" id="seed" min="0" max="1000" value="42" step="1">
+                    </div>
+                </div>
+            </div>
+
+            <div class="preview-buttons">
+                <button id="previewBtn" class="primary-button">Preview Effect</button>
+                <button id="processBtn" class="primary-button">Process Full Image</button>
+                <div id="progressContainer">
+                    <div id="progressBar"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="outputArea">
+            <h2>Output</h2>
+            <div id="resultContent"></div>
+            <div class="result-controls">
+                <button id="downloadBtn">Download Result</button>
+            </div>
+        </div>
+
+        <div id="statusMessages"></div>
+    </div>
+
+    <script>
+    // Main application module
+    const VoronoiApp = (function() {
+        // Application state
+        let uploadedFile = null;
+    const elements = {
+        // Presets and UI
+        presetSelect: document.getElementById('presetSelect'),
+        presetDescription: document.getElementById('presetDescription'),
+        statusMessages: document.getElementById('statusMessages'),
+        previewContainer: document.getElementById('previewContainer'),
+        previewContent: document.getElementById('previewContent'),
+        fileInput: document.getElementById('fileInput'),
+        dropzone: document.getElementById('dropzone'),
+        resultContent: document.getElementById('resultContent'),
+        downloadBtn: document.getElementById('downloadBtn'),
+        previewBtn: document.getElementById('previewBtn'),
+        processBtn: document.getElementById('processBtn'),
+        clearPreviewBtn: document.getElementById('clearPreviewBtn')
+    };
+
+    // Style presets
+    const STYLE_PRESETS = {
+        'classic': {
+            name: 'Classic Stippling',
+            description: 'Traditional stippling effect with uniform dots',
+            numPoints: 2000,
+            threshold: 100,
+            lineThickness: 1,
+            stippleSize: 3,
+            drawKernels: false,
+            kernelRadius: 10,
+            kernelScale: 1.0
+        },
+        'modern': {
+            name: 'Modern',
+            description: 'Contemporary style with enhanced contrast',
+            numPoints: 3000,
+            threshold: 120,
+            lineThickness: 1.5,
+            stippleSize: 2,
+            drawKernels: true,
+            kernelRadius: 15,
+            kernelScale: 1.2
+        }
+    };
+
+    // Helper functions
+    function showStatusMessage(message, type = 'info') {
+        if (!elements.statusMessages) return;
+        
+        const messageElement = document.createElement('div');
+        messageElement.className = `status-message ${type}`;
+        messageElement.textContent = message;
+        
+        elements.statusMessages.appendChild(messageElement);
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            messageElement.remove();
+        }, 5000);
+    }
+
+    function handleFiles(files) {
+        if (!files || !files.length) {
+            showStatusMessage('No files selected', 'error');
+            return;
+        }
+        
+        const file = files[0];
+        if (!file) {
+            showStatusMessage('Invalid file', 'error');
+            return;
+        }
+        
+        // Check file type
+        const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'];
+        if (!validTypes.includes(file.type)) {
+            showStatusMessage('Invalid file type. Please upload an image or video.', 'error');
+            return;
+        }
+        
+        // Check file size (max 16MB)
+        const maxSize = 16 * 1024 * 1024; // 16MB
+        if (file.size > maxSize) {
+            showStatusMessage('File is too large. Maximum size is 16MB.', 'error');
+            return;
+        }
+        
+        uploadedFile = file;
+        
+        // Show preview
+        if (elements.previewContainer) {
+            elements.previewContainer.style.display = 'block';
+        }
+        
+        if (elements.previewContent) {
+            elements.previewContent.innerHTML = '';
+            
+            if (file.type.startsWith('image/')) {
+                const img = document.createElement('img');
+                img.src = URL.createObjectURL(file);
+                img.alt = 'Uploaded image preview';
+                elements.previewContent.appendChild(img);
+            } else if (file.type.startsWith('video/')) {
+                const video = document.createElement('video');
+                video.controls = true;
+                video.src = URL.createObjectURL(file);
+                elements.previewContent.appendChild(video);
+            }
+        }
+        
+        showStatusMessage('File uploaded successfully', 'success');
+    }
+
+    function linkSliderWithInput(sliderID, inputID) {
+        const slider = document.getElementById(sliderID);
+        const input = document.getElementById(inputID);
+        
+        if (slider && input) {
+            // Update input when slider changes
+            slider.addEventListener('input', function() {
+                input.value = this.value;
+                // Update any display elements
+                const displayElement = document.getElementById(`${sliderID}Value`);
+                if (displayElement) {
+                    displayElement.textContent = this.value;
+                }
+            });
+            
+            // Update slider when input changes
+            input.addEventListener('input', function() {
+                slider.value = this.value;
+            });
+        }
+    }
+
+    function updateKernelControlsVisibility() {
+        const drawKernels = document.getElementById('drawKernels');
+        const kernelControls = document.querySelectorAll('.kernel-controls');
+        
+        if (drawKernels && kernelControls) {
+            const isVisible = drawKernels.checked;
+            kernelControls.forEach(control => {
+                control.style.display = isVisible ? 'block' : 'none';
+            });
+        }
+    }
+
+    function applyPreset(presetName) {
+        const preset = STYLE_PRESETS[presetName];
+        if (!preset) return;
+        
+        // Update all form controls with preset values
+        document.getElementById('numPointsSlider').value = preset.numPoints;
+        document.getElementById('numPointsInput').value = preset.numPoints;
+        document.getElementById('thresholdSlider').value = preset.threshold;
+        document.getElementById('thresholdInput').value = preset.threshold;
+        document.getElementById('lineThicknessSlider').value = preset.lineThickness;
+        document.getElementById('lineThicknessInput').value = preset.lineThickness;
+        document.getElementById('stippleSizeSlider').value = preset.stippleSize;
+        document.getElementById('stippleSizeInput').value = preset.stippleSize;
+        document.getElementById('drawKernels').checked = preset.drawKernels;
+        document.getElementById('kernelRadiusSlider').value = preset.kernelRadius;
+        document.getElementById('kernelRadiusInput').value = preset.kernelRadius;
+        document.getElementById('kernelScaleSlider').value = preset.kernelScale;
+        document.getElementById('kernelScaleInput').value = preset.kernelScale;
+        
+        // Update any display values
+        const numPointsValue = document.getElementById('numPointsValue');
+        if (numPointsValue) numPointsValue.textContent = preset.numPoints;
+        
+        // Update kernel controls visibility
+        updateKernelControlsVisibility();
+        
+        // Update preset description
+        if (elements.presetDescription) {
+            elements.presetDescription.textContent = preset.description;
+        }
+    }
+
+    async function handlePreviewOrProcess(isPreview = true) {
+        if (!uploadedFile) {
+            showStatusMessage('Please upload an image or video first', 'error');
+            return;
+        }
+        
+        try {
+            const formData = new FormData();
+            formData.append('file', uploadedFile);
+            formData.append('isPreview', isPreview);
+            
+            // Add all form parameters
+            appendAllParametersToFormData(formData);
+            
+            // Show loading state
+            if (elements.resultContent) {
+                elements.resultContent.innerHTML = '<p>Processing... Please wait.</p>';
+            }
+            
+            // Send request to server
+            const response = await fetch('/process', {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (!response.ok) {
+                throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+            }
+            
+            const result = await response.json();
+            
+            // Handle the response
+            if (result.success) {
+                if (result.image) {
+                    // Display the processed image
+                    if (elements.resultContent) {
+                        elements.resultContent.innerHTML = `
+                            <img src="data:image/png;base64,${result.image}" alt="Processed result">
+                            <button id="downloadBtn" class="btn">Download Image</button>
+                        `;
+                        
+                        // Set up download button
+                        const downloadBtn = document.getElementById('downloadBtn');
+                        if (downloadBtn) {
+                            downloadBtn.addEventListener('click', function() {
+                                const link = document.createElement('a');
+                                link.href = `data:image/png;base64,${result.image}`;
+                                link.download = 'stippled_image.png';
+                                link.click();
+                            });
+                        }
+                    }
+                } else {
+                    showStatusMessage('Processing completed but no image was returned', 'warning');
+                }
+            } else {
+                throw new Error(result.error || 'Unknown error occurred');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            showStatusMessage(`Error: ${error.message}`, 'error');
+            if (elements.resultContent) {
+                elements.resultContent.innerHTML = `<p class="error">Error: ${error.message}</p>`;
+            }
+        }
+    }
+
+    function appendAllParametersToFormData(formData) {
+        // Stippling parameters
+        formData.append('numPoints', document.getElementById('numPointsInput').value);
+        formData.append('threshold', document.getElementById('thresholdInput').value);
+        formData.append('lineThickness', document.getElementById('lineThicknessInput').value);
+        formData.append('stippleSize', document.getElementById('stippleSizeInput').value);
+        
+        // Kernel parameters
+        formData.append('drawKernels', document.getElementById('drawKernels').checked);
+        formData.append('kernelRadius', document.getElementById('kernelRadiusInput').value);
+        formData.append('kernelScale', document.getElementById('kernelScaleInput').value);
+        
+        // Add more parameters as needed
+    }
+
+    function openTab(evt, tabName) {
+        // Hide all tab content
+        const tabcontent = document.getElementsByClassName('tabcontent');
+        for (let i = 0; i < tabcontent.length; i++) {
+            tabcontent[i].style.display = 'none';
+        }
+        
+        // Remove active class from all tab buttons
+        const tabButtons = document.getElementsByClassName('tablinks');
+        for (let i = 0; i < tabButtons.length; i++) {
+            tabButtons[i].classList.remove('active');
+        }
+        
+        // Show the current tab and add active class to the button that opened the tab
+        document.getElementById(tabName).style.display = 'block';
+        if (evt && evt.currentTarget) {
+            evt.currentTarget.classList.add('active');
+        }
+    }
+
+    // Initialize the application
+    document.addEventListener('DOMContentLoaded', function() {
+        // Link all slider-input pairs
+        const sliderInputPairs = [
+            ['numPointsSlider', 'numPointsInput'],
+            ['thresholdSlider', 'thresholdInput'],
+            ['lineThicknessSlider', 'lineThicknessInput'],
+            ['stippleSizeSlider', 'stippleSizeInput'],
+            ['kernelRadiusSlider', 'kernelRadiusInput'],
+            ['kernelScaleSlider', 'kernelScaleInput']
+        ];
+
+        // Link all sliders with their corresponding inputs
+        sliderInputPairs.forEach(([sliderId, inputId]) => {
+            linkSliderWithInput(sliderId, inputId);
+        });
+
+        // Initialize first tab
+        const firstTab = document.querySelector('.tablinks');
+        if (firstTab) {
+            firstTab.click();
+        }
+
+        // Set up drag and drop
+        if (elements.dropzone) {
+            // Prevent default drag behaviors
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                elements.dropzone.addEventListener(eventName, function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }, false);
+            });
+
+            // Highlight drop zone when item is dragged over it
+            ['dragenter', 'dragover'].forEach(eventName => {
+                elements.dropzone.addEventListener(eventName, function() {
+                    this.classList.add('drag-over');
+                }, false);
+            });
+
+            // Remove highlight when drag leaves
+            ['dragleave', 'drop', 'dragend'].forEach(eventName => {
+                elements.dropzone.addEventListener(eventName, function() {
+                    this.classList.remove('drag-over');
+                }, false);
+            });
+
+            // Handle dropped files
+            elements.dropzone.addEventListener('drop', function(e) {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                handleFiles(files);
+            }, false);
+        }
+
+
+        // Set up file input change handler
+        if (elements.fileInput) {
+            elements.fileInput.addEventListener('change', function() {
+                if (this.files && this.files.length) {
+                    handleFiles(this.files);
+                }
+            });
+        }
+
+
+        // Set up clear preview button
+        if (elements.clearPreviewBtn) {
+            elements.clearPreviewBtn.addEventListener('click', function() {
+                uploadedFile = null;
+                if (elements.previewContainer) {
+                    elements.previewContainer.style.display = 'none';
+                }
+                if (elements.previewContent) {
+                    elements.previewContent.innerHTML = '';
+                }
+                showStatusMessage('Preview cleared', 'info');
+            });
+        }
+
+        // Set up preview and process buttons
+        if (elements.previewBtn) {
+            elements.previewBtn.addEventListener('click', () => handlePreviewOrProcess(true));
+        }
+        if (elements.processBtn) {
+            elements.processBtn.addEventListener('click', () => handlePreviewOrProcess(false));
+        }
+
+        // Set up preset selector
+        if (elements.presetSelect) {
+            // Clear existing options except the first one
+            while (elements.presetSelect.options.length > 1) {
+                elements.presetSelect.remove(1);
+            }
+            // Add presets to dropdown
+            Object.entries(STYLE_PRESETS).forEach(([key, preset]) => {
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = preset.name;
+                elements.presetSelect.appendChild(option);
+            });
+
+            // Handle preset selection
+            elements.presetSelect.addEventListener('change', function() {
+                applyPreset(this.value);
+            });
+        }
+
+
+        // Initialize kernel controls visibility
+        const drawKernels = document.getElementById('drawKernels');
+        const kernelControls = document.querySelectorAll('.kernel-controls');
+        
+        if (drawKernels) {
+            drawKernels.addEventListener('change', updateKernelControlsVisibility);
+            // Initial update
+            updateKernelControlsVisibility();
+        }
+    });
+    </script>
+    <script src="{{ url_for('static', filename='preset_styles.js') }}"></script>
+</body>
+</html>
+            // Presets and UI
+            presetSelect: document.getElementById('presetSelect'),
+            presetDescription: document.getElementById('presetDescription'),
+            
+            // File handling
+            dropzone: document.getElementById('dropzone'),
+            fileInput: document.getElementById('fileInput'),
+            previewContainer: document.getElementById('previewContainer'),
+            previewContent: document.getElementById('previewContent'),
+            clearPreviewBtn: document.getElementById('clearPreviewBtn'),
+            
+            // Controls
+            previewBtn: document.getElementById('previewBtn'),
+            processBtn: document.getElementById('processBtn'),
+            downloadBtn: document.getElementById('downloadBtn'),
+            
+            // Output
+            outputArea: document.getElementById('outputArea'),
+            resultContent: document.getElementById('resultContent'),
+            statusMessages: document.getElementById('statusMessages'),
+            progressContainer: document.getElementById('progressContainer'),
+            progressBar: document.getElementById('progressBar'),
+            
+            // Color pickers
+            colorPickers: [
+                'backgroundColorPicker',
+                'outlineColorPicker',
+                'fillColorPicker',
+                'kernelColorPicker'
+            ].map(id => document.getElementById(id)).filter(Boolean)
+        };
+        
+        // Application state
+        let uploadedFile = null;
+        
+        // Style presets
+        const STYLE_PRESETS = {
+            artistic: {
+                name: 'Artistic',
+                description: 'Balanced stippling with subtle Voronoi cells',
+                numPoints: 2000,
+                stippleSize: 2,
+                kernelRadius: 10,
+                kernelScale: 1.0,
+                drawKernels: true,
+                lbgWeightFactor: 2.0,
+                lbgIterations: 10,
+                lbgRegularity: 0.5,
+                stippleSizeVariation: 0.5,
+                edgeEmphasis: 0.5,
+                cellStippleRatio: 0.5,
+                gamma: 1.0,
+                threshold: 100,
+                lineThickness: 1
+            },
+            sketch: {
+                name: 'Sketch',
+                description: 'Sketch-like effect with visible strokes',
+                numPoints: 1000,
+                stippleSize: 1,
+                kernelRadius: 15,
+                kernelScale: 0.8,
+                drawKernels: true,
+                lbgWeightFactor: 1.5,
+                lbgIterations: 15,
+                lbgRegularity: 0.3,
+                stippleSizeVariation: 0.7,
+                edgeEmphasis: 0.8,
+                cellStippleRatio: 0.3,
+                gamma: 1.2,
+                threshold: 150,
+                lineThickness: 1
+            },
+            minimal: {
+                name: 'Minimal',
+                description: 'Minimal stippling with clean lines',
+                numPoints: 500,
+                stippleSize: 1,
+                kernelRadius: 20,
+                kernelScale: 0.5,
+                drawKernels: false,
+                lbgWeightFactor: 1.0,
+                lbgIterations: 5,
+                lbgRegularity: 0.8,
+                stippleSizeVariation: 0.2,
+                edgeEmphasis: 0.3,
+                cellStippleRatio: 0.7,
+                gamma: 0.8,
+                threshold: 180,
+                lineThickness: 2
+            }
+        };
+        
+        // Helper functions
+        function showStatusMessage(message, type = 'info') {
+            if (!elements.statusMessages) return;
+            
+            const messageElement = document.createElement('div');
+            messageElement.className = `status-message ${type}`;
+            messageElement.textContent = message;
+            
+            elements.statusMessages.appendChild(messageElement);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                messageElement.remove();
+            }, 5000);
+        }
+        
+        function handleFiles(files) {
+            if (!files || !files.length) {
+                showStatusMessage('No file selected', 'error');
+                return;
+            }
+            
+            const file = files[0];
+            if (!file) {
+                showStatusMessage('Invalid file', 'error');
+                return;
+            }
+            
+            // Check file type
+            const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'];
+            if (!validTypes.includes(file.type)) {
+                showStatusMessage('Invalid file type. Please upload an image or video.', 'error');
+                return;
+            }
+            
+            // Check file size (max 16MB)
+            const maxSize = 16 * 1024 * 1024; // 16MB
+            if (file.size > maxSize) {
+                showStatusMessage('File is too large. Maximum size is 16MB.', 'error');
+                return;
+            }
+            
+            uploadedFile = file;
+            
+            // Show preview
+            if (elements.previewContainer) {
+                elements.previewContainer.style.display = 'block';
+            }
+            
+            if (elements.previewContent) {
+                elements.previewContent.innerHTML = '';
+                
+                if (file.type.startsWith('image/')) {
+                    const img = document.createElement('img');
+                    img.src = URL.createObjectURL(file);
+                    img.alt = 'Uploaded image preview';
+                    elements.previewContent.appendChild(img);
+                } else if (file.type.startsWith('video/')) {
+                    const video = document.createElement('video');
+                    video.controls = true;
+                    video.src = URL.createObjectURL(file);
+                    elements.previewContent.appendChild(video);
+                }
+            }
+            
+            showStatusMessage('File uploaded successfully', 'success');
+        }
+        
+        function linkSliderWithInput(sliderID, inputID) {
+            const slider = document.getElementById(sliderID);
+            const input = document.getElementById(inputID);
+            
+            if (!slider || !input) return;
+            
+            // Update input when slider changes
+            slider.addEventListener('input', function() {
+                input.value = this.value;
+                // Update any related UI elements
+                if (sliderID === 'numPointsSlider') {
+                    document.getElementById('numPointsValue').textContent = this.value;
+                }
+            });
+            
+            // Update slider when input changes
+            input.addEventListener('input', function() {
+                slider.value = this.value;
+                if (sliderID === 'numPointsSlider') {
+                    document.getElementById('numPointsValue').textContent = this.value;
+                }
+            });
+        }
+        
+        function updateKernelControlsVisibility() {
+            const drawKernels = document.getElementById('drawKernels');
+            const kernelControls = document.querySelectorAll('.kernel-controls');
+            
+            if (drawKernels && kernelControls.length > 0) {
+                const isVisible = drawKernels.checked;
+                kernelControls.forEach(control => {
+                    control.style.display = isVisible ? 'block' : 'none';
+                });
+            }
+        }
+        
+        function applyPreset(presetName) {
+            const preset = STYLE_PRESETS[presetName];
+            if (!preset) return;
+            
+            // Update preset description
+            if (elements.presetDescription) {
+                elements.presetDescription.textContent = preset.description;
+            }
+            
+            // Apply all preset values to the form
+            Object.entries(preset).forEach(([key, value]) => {
+                if (key === 'name' || key === 'description') return;
+                
+                const element = document.getElementById(key);
+                if (element) {
+                    if (element.type === 'checkbox') {
+                        element.checked = value;
+                    } else {
+                        element.value = value;
+                        // Trigger input event to update linked elements
+                        element.dispatchEvent(new Event('input'));
+                    }
+                }
+            });
+            
+            // Update kernel controls visibility
+            updateKernelControlsVisibility();
+        }
+        
+        function handlePreviewOrProcess(isPreview = true) {
+            if (!uploadedFile) {
+                showStatusMessage('Please upload an image first', 'error');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('previewFile', uploadedFile);
+            formData.append('isPreview', isPreview);
+            
+            // Add all form values to FormData
+            const form = document.querySelector('form');
+            if (form) {
+                const formElements = form.elements;
+                for (let i = 0; i < formElements.length; i++) {
+                    const element = formElements[i];
+                    if (element.name && element.type !== 'file') {
+                        if (element.type === 'checkbox' || element.type === 'radio') {
+                            formData.append(element.name, element.checked);
+                        } else {
+                            formData.append(element.name, element.value);
+                        }
+                    }
+                }
+            }
+            
+            // Show progress
+            if (elements.progressContainer) {
+                elements.progressContainer.style.display = 'block';
+                elements.progressBar.style.width = '0%';
+            }
+            
+            // Disable buttons during processing
+            if (elements.previewBtn) elements.previewBtn.disabled = true;
+            if (elements.processBtn) elements.processBtn.disabled = true;
+            
+            // Send the request
+            fetch('/voronoi_stipling/preview', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    if (data.image) {
+                        // Show the result
+                        if (elements.resultContent) {
+                            elements.resultContent.innerHTML = `<img src="${data.image}" alt="Processed result">`;
+                            elements.downloadBtn.style.display = 'inline-block';
+                        }
+                        showStatusMessage(isPreview ? 'Preview generated' : 'Processing complete', 'success');
+                    } else {
+                        showStatusMessage('No image data received', 'error');
+                    }
+                } else {
+                    showStatusMessage(data.error || 'An error occurred', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showStatusMessage('An error occurred while processing', 'error');
+            })
+            .finally(() => {
+                // Re-enable buttons
+                if (elements.previewBtn) elements.previewBtn.disabled = false;
+                if (elements.processBtn) elements.processBtn.disabled = false;
+                
+                // Hide progress
+                if (elements.progressContainer) {
+                    elements.progressContainer.style.display = 'none';
+                }
+            });
+        }
+        
+        // Initialize the application
+        function init() {
+            // Set up file input
+            if (elements.fileInput) {
+                elements.fileInput.addEventListener('change', (e) => {
+                    handleFiles(e.target.files);
+                });
+            }
+            
+            // Set up drag and drop
+            if (elements.dropzone) {
+                // Prevent default drag behaviors
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, preventDefaults, false);
+                    document.body.addEventListener(eventName, preventDefaults, false);
+                });
+                
+                // Highlight drop zone when item is dragged over it
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, highlight, false);
+                });
+                
+                ['dragleave', 'drop'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, unhighlight, false);
+                });
+                
+                // Handle dropped files
+                elements.dropzone.addEventListener('drop', handleDrop, false);
+                
+                function preventDefaults(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                
+                function highlight() {
+                    elements.dropzone.classList.add('highlight');
+                }
+                
+                function unhighlight() {
+                    elements.dropzone.classList.remove('highlight');
+                }
+                
+                function handleDrop(e) {
+                    const dt = e.dataTransfer;
+                    const files = dt.files;
+                    handleFiles(files);
+                }
+            }
+            
+            // Set up clear preview button
+            if (elements.clearPreviewBtn) {
+                elements.clearPreviewBtn.addEventListener('click', () => {
+                    if (elements.previewContent) {
+                        elements.previewContent.innerHTML = '';
+                        elements.previewContainer.style.display = 'none';
+                        uploadedFile = null;
+                    }
+                });
+            }
+            
+            // Set up preview and process buttons
+            if (elements.previewBtn) {
+                elements.previewBtn.addEventListener('click', () => handlePreviewOrProcess(true));
+            }
+            
+            if (elements.processBtn) {
+                elements.processBtn.addEventListener('click', () => handlePreviewOrProcess(false));
+            }
+            
+            // Set up download button
+            if (elements.downloadBtn) {
+                elements.downloadBtn.style.display = 'none';
+                elements.downloadBtn.addEventListener('click', function() {
+                    const resultImage = elements.resultContent.querySelector('img');
+                    if (resultImage) {
+                        const link = document.createElement('a');
+                        link.download = 'result.png';
+                        link.href = resultImage.src;
+                        link.click();
+                    }
+                });
+            }
+            
+            // Link all slider-input pairs
+            const sliderInputPairs = [
+                ['numPointsSlider', 'numPointsInput'],
+                ['thresholdSlider', 'thresholdInput'],
+                ['lineThicknessSlider', 'lineThicknessInput'],
+                ['gammaSlider', 'gammaInput'],
+                ['stippleSizeSlider', 'stippleSizeInput'],
+                ['kernelRadiusSlider', 'kernelRadiusInput'],
+                ['kernelScaleSlider', 'kernelScaleInput'],
+                ['lbgWeightFactorSlider', 'lbgWeightFactorInput'],
+                ['lbgIterationsSlider', 'lbgIterationsInput'],
+                ['lbgRegularitySlider', 'lbgRegularityInput'],
+                ['stippleSizeVariationSlider', 'stippleSizeVariationInput'],
+                ['edgeEmphasisSlider', 'edgeEmphasisInput'],
+                ['cellStippleRatioSlider', 'cellStippleRatioInput']
+            ];
+            
+            sliderInputPairs.forEach(([sliderId, inputId]) => {
+                linkSliderWithInput(sliderId, inputId);
+            });
+            
+            // Initialize tabs
+            const tabButtons = document.querySelectorAll('.tablinks');
+            tabButtons.forEach(button => {
+                button.addEventListener('click', function(e) {
+                    const tabName = this.getAttribute('data-tab');
+                    openTab(e, tabName);
+                });
+            });
+            
+            // Initialize first tab as active
+            const firstTab = document.querySelector('.tablinks');
+            if (firstTab) {
+                firstTab.click();
+            }
+            
+            // Initialize kernel controls visibility
+            updateKernelControlsVisibility();
+            
+            // Initialize presets dropdown
+            if (elements.presetSelect) {
+                // Clear existing options except the first one
+                while (elements.presetSelect.options.length > 1) {
+                    elements.presetSelect.remove(1);
+                }
+                
+                // Add presets to dropdown
+                Object.entries(STYLE_PRESETS).forEach(([key, preset]) => {
+                    const option = document.createElement('option');
+                    option.value = key;
+                    option.textContent = preset.name;
+                    elements.presetSelect.appendChild(option);
+                });
+                
+                // Set default preset
+                elements.presetSelect.value = 'artistic';
+                if (elements.presetDescription) {
+                    elements.presetDescription.textContent = STYLE_PRESETS.artistic.description;
+                }
+                
+                // Handle preset selection
+                elements.presetSelect.addEventListener('change', function() {
+                    applyPreset(this.value);
+                });
+            }
+        }
+        
+        // Tab functionality
+        function openTab(evt, tabName) {
+            // Hide all tab content
+            const tabContents = document.getElementsByClassName('tabcontent');
+            for (let i = 0; i < tabContents.length; i++) {
+                tabContents[i].style.display = 'none';
+            }
+            
+            // Remove active class from all tab buttons
+            const tabButtons = document.getElementsByClassName('tablinks');
+            for (let i = 0; i < tabButtons.length; i++) {
+                tabButtons[i].classList.remove('active');
+            }
+            
+            // Show the current tab and add active class to the button that opened the tab
+                const messageElement = document.createElement('div');
+                messageElement.className = `status-message ${type}`;
+                messageElement.textContent = message;
+                
+                elements.statusMessages.appendChild(messageElement);
+                
+                // Auto-remove after 5 seconds
+                setTimeout(() => {
+                    messageElement.remove();
+                }, 5000);
+            }
+            
+            function handleFiles(files) {
+                if (!files || !files.length) {
+                    showStatusMessage('No files selected', 'error');
+                    return;
+                }
+                
+                const file = files[0];
+                if (!file) {
+                    showStatusMessage('Invalid file', 'error');
+                    return;
+                }
+                
+                // Check file type
+                const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'];
+                if (!validTypes.includes(file.type)) {
+                    showStatusMessage('Invalid file type. Please upload an image or video.', 'error');
+                    return;
+                }
+                
+                // Check file size (max 16MB)
+                const maxSize = 16 * 1024 * 1024; // 16MB
+                if (file.size > maxSize) {
+                    showStatusMessage('File is too large. Maximum size is 16MB.', 'error');
+                    return;
+                }
+                
+                uploadedFile = file;
+                
+                // Show preview
+                if (elements.previewContainer) {
+                    elements.previewContainer.style.display = 'block';
+                }
+                
+                if (elements.previewContent) {
+                    elements.previewContent.innerHTML = '';
+                    
+                    if (file.type.startsWith('image/')) {
+                        const img = document.createElement('img');
+                        img.src = URL.createObjectURL(file);
+                        img.alt = 'Uploaded image preview';
+                        elements.previewContent.appendChild(img);
+                    } else if (file.type.startsWith('video/')) {
+                        const video = document.createElement('video');
+                        video.controls = true;
+                        video.src = URL.createObjectURL(file);
+                        elements.previewContent.appendChild(video);
+                    }
+                }
+                
+                showStatusMessage('File uploaded successfully', 'success');
+            }
+            
+            function linkSliderWithInput(sliderID, inputID) {
+                const slider = document.getElementById(sliderID);
+                const input = document.getElementById(inputID);
+                
+                if (slider && input) {
+                    // Update input when slider changes
+                    slider.addEventListener('input', function() {
+                        input.value = this.value;
+                        // Update any display elements
+                        const displayElement = document.getElementById(`${sliderID}Value`);
+                        if (displayElement) {
+                            displayElement.textContent = this.value;
+                        }
+                    });
+                    
+                    // Update slider when input changes
+                    input.addEventListener('change', function() {
+                        slider.value = this.value;
+                        // Update any display elements
+                        const displayElement = document.getElementById(`${sliderID}Value`);
+                        if (displayElement) {
+                            displayElement.textContent = this.value;
+                        }
+                    });
+                }
+            }
+            
+            function updateKernelControlsVisibility() {
+                const drawKernels = document.getElementById('drawKernels');
+                const kernelControls = document.querySelectorAll('.kernel-controls');
+                const isVisible = drawKernels && drawKernels.checked;
+                
+                kernelControls.forEach(control => {
+                    control.style.display = isVisible ? 'block' : 'none';
+                });
+            }
+            
+            function applyPreset(presetName) {
+                const preset = STYLE_PRESETS[presetName];
+                if (!preset) return;
+                
+                // Update all form controls with preset values
+                for (const [key, value] of Object.entries(preset)) {
+                    const element = document.getElementById(key);
+                    if (element) {
+                        if (element.type === 'checkbox') {
+                            element.checked = value;
+                        } else {
+                            element.value = value;
+                            // Trigger change event to update any linked elements
+                            const event = new Event('input', { bubbles: true });
+                            element.dispatchEvent(event);
+                        }
+                    }
+                }
+                
+                // Update kernel controls visibility
+                updateKernelControlsVisibility();
+            }
+            
+            async function handlePreviewOrProcess(isPreview = true) {
+                if (!uploadedFile) {
+                    showStatusMessage('Please upload an image or video first', 'error');
+                    return;
+                }
+                
+                try {
+                    const formData = new FormData();
+                    formData.append('previewFile', uploadedFile);
+                    
+                    // Append all form parameters
+                    const form = document.querySelector('form');
+                    if (form) {
+                        const formDataObj = new FormData(form);
+                        for (const [key, value] of formDataObj.entries()) {
+                            formData.append(key, value);
+                        }
+                    }
+                    
+                    // Show progress
+                    if (elements.progressContainer && elements.progressBar) {
+                        elements.progressContainer.style.display = 'block';
+                        elements.progressBar.style.width = '0%';
+                    }
+                    
+                    const endpoint = isPreview ? '/voronoi_stippling/preview' : '/process';
+                    
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const result = await response.json();
+                    
+                    // Update progress
+                    if (elements.progressBar) {
+                        elements.progressBar.style.width = '100%';
+                    }
+                    
+                    // Display result
+                    if (elements.resultContent) {
+                        if (result.imageData) {
+                            elements.resultContent.innerHTML = `<img src="data:image/png;base64,${result.imageData}" alt="Processed result" class="process-result">`;
+                            
+                            // Show download button if not in preview mode
+                            if (!isPreview && elements.downloadBtn) {
+                                elements.downloadBtn.style.display = 'inline-block';
+                                elements.downloadBtn.onclick = function() {
+                                    const link = document.createElement('a');
+                                    link.href = `data:image/png;base64,${result.imageData}`;
+                                    link.download = 'result.png';
+                                    link.click();
+                                };
+                            }
+                        } else if (result.error) {
+                            showStatusMessage(`Error: ${result.error}`, 'error');
+                        }
+                    }
+                    
+                } catch (error) {
+                    console.error('Error:', error);
+                    showStatusMessage(`Error: ${error.message}`, 'error');
+                } finally {
+                    // Hide progress after a short delay
+                    setTimeout(() => {
+                        if (elements.progressContainer) {
+                            elements.progressContainer.style.display = 'none';
+                        }
+                    }, 1000);
+                }
+            }
+            
+            // Initialize the application
+            function init() {
+                // Set up drag and drop
+                if (elements.dropzone) {
+                    // Prevent default drag behaviors
+                    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                        elements.dropzone.addEventListener(eventName, function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                        });
+                    });
+                    
+                    // Add visual feedback when dragging over
+                    ['dragenter', 'dragover'].forEach(eventName => {
+                        elements.dropzone.addEventListener(eventName, function() {
+                            this.classList.add('drag-over');
+                        });
+                    });
+                    
+                    // Remove visual feedback when leaving
+                    ['dragleave', 'drop', 'dragend'].forEach(eventName => {
+                        elements.dropzone.addEventListener(eventName, function() {
+                            this.classList.remove('drag-over');
+                        });
+                    });
+                    
+                    // Handle dropped files
+                    elements.dropzone.addEventListener('drop', function(e) {
+                        const files = e.dataTransfer.files;
+                        if (files.length) {
+                            handleFiles(files);
+                        }
+                    });
+                    
+                    // Make dropzone clickable
+                    elements.dropzone.addEventListener('click', function() {
+                        elements.fileInput.click();
+                    });
+                }
+                
+                // Handle file input change
+                if (elements.fileInput) {
+                    elements.fileInput.addEventListener('change', function() {
+                        if (this.files && this.files.length) {
+                            handleFiles(this.files);
+                        }
+                    });
+                }
+                
+                // Clear preview button
+                if (elements.clearPreviewBtn) {
+                    elements.clearPreviewBtn.addEventListener('click', function() {
+                        if (elements.previewContent) {
+                            elements.previewContent.innerHTML = '';
+                            elements.previewContainer.style.display = 'none';
+                        }
+                        if (elements.fileInput) {
+                            elements.fileInput.value = '';
+                        }
+                        uploadedFile = null;
+                        showStatusMessage('Preview cleared', 'info');
+                    });
+                }
+                
+                // Initialize presets dropdown
+                if (elements.presetSelect) {
+                    // Clear existing options
+                    while (elements.presetSelect.options.length > 0) {
+                        elements.presetSelect.remove(0);
+                    }
+                    
+                    // Add presets to the dropdown
+                    for (const [key, preset] of Object.entries(STYLE_PRESETS)) {
+                        const option = document.createElement('option');
+                        option.value = key;
+                        option.textContent = preset.name;
+                        elements.presetSelect.appendChild(option);
+                    }
+                    
+                    // Set default preset and update description
+                    if (elements.presetSelect.options.length > 0) {
+                        elements.presetSelect.value = 'artistic';
+                        if (elements.presetDescription) {
+                            elements.presetDescription.textContent = STYLE_PRESETS.artistic.description;
+                        }
+                    }
+                    
+                    // Handle preset changes
+                    elements.presetSelect.addEventListener('change', function() {
+                        const selectedPreset = this.value;
+                        if (selectedPreset && STYLE_PRESETS[selectedPreset]) {
+                            if (elements.presetDescription) {
+                                elements.presetDescription.textContent = STYLE_PRESETS[selectedPreset].description;
+                            }
+                            applyPreset(selectedPreset);
+                        }
+                    });
+                }
+                
+                // Link all slider-input pairs
+                const sliderInputPairs = [
+                    ['numPointsSlider', 'numPointsInput'],
+                    ['thresholdSlider', 'thresholdInput'],
+                    ['lineThicknessSlider', 'lineThicknessInput'],
+                    ['stippleSizeSlider', 'stippleSizeInput'],
+                    ['kernelRadiusSlider', 'kernelRadiusInput'],
+                    ['kernelScaleSlider', 'kernelScaleInput'],
+                    ['lbgIterations', 'lbgIterationsInput'],
+                    ['lbgRegularity', 'lbgRegularityInput'],
+                    ['stippleSizeVariation', 'stippleSizeVariationInput'],
+                    ['edgeEmphasis', 'edgeEmphasisInput'],
+                    ['cellStippleRatio', 'cellStippleRatioInput'],
+                    ['lbgWeightFactor', 'lbgWeightFactorInput'],
+                    ['gamma', 'gammaInput']
+                ];
+                
+                sliderInputPairs.forEach(([sliderID, inputID]) => {
+                    linkSliderWithInput(sliderID, inputID);
+                });
+                
+                // Initialize tab functionality
+                const tabs = document.querySelectorAll('.tablinks');
+                tabs.forEach(tab => {
+                    tab.addEventListener('click', function(e) {
+                        const tabName = this.getAttribute('data-tab');
+                        if (tabName) {
+                            // Hide all tab content
+                            document.querySelectorAll('.tabcontent').forEach(content => {
+                                content.style.display = 'none';
+                            });
+                            
+                            // Remove active class from all tabs
+                            tabs.forEach(t => t.classList.remove('active'));
+                            
+                            // Show the selected tab content
+                            const selectedTab = document.getElementById(tabName);
+                            if (selectedTab) {
+                                selectedTab.style.display = 'block';
+                                this.classList.add('active');
+                            }
+                        }
+                    });
+                });
+                
+                // Activate the first tab by default
+                if (tabs.length > 0) {
+                    tabs[0].click();
+                }
+                
+                // Set up preview and process buttons
+                if (elements.previewBtn) {
+                    elements.previewBtn.addEventListener('click', () => handlePreviewOrProcess(true));
+                }
+                
+                if (elements.processBtn) {
+                    elements.processBtn.addEventListener('click', () => handlePreviewOrProcess(false));
+                }
+                
+                // Set up kernel controls visibility toggle
+                const drawKernels = document.getElementById('drawKernels');
+                if (drawKernels) {
+                    drawKernels.addEventListener('change', updateKernelControlsVisibility);
+                    updateKernelControlsVisibility();
+                }
+                
+                // Apply default preset
+                applyPreset('artistic');
+            }
+            
+            // Start the application
+            init();
+            };
+            
+            // Application state
+            let uploadedFile = null;
+            
+            // Helper functions
+            function showStatusMessage(message, type = 'info') {
+                if (!elements.statusMessages) return;
+                
+                const messageElement = document.createElement('div');
+                messageElement.className = `status-message ${type}`;
+                messageElement.textContent = message;
+                
+                elements.statusMessages.appendChild(messageElement);
+                
+                // Auto-remove after 5 seconds
+                setTimeout(() => {
+                    messageElement.remove();
+                }, 5000);
+            }
+            
+            function handleFiles(files) {
+                if (!files || !files.length) {
+                    showStatusMessage('No files selected', 'error');
+                    return;
+                }
+                
+                const file = files[0];
+                if (!file) {
+                    showStatusMessage('Invalid file', 'error');
+                    return;
+                }
+                
+                // Check file type
+                const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'];
+                if (!validTypes.includes(file.type)) {
+                    showStatusMessage('Invalid file type. Please upload an image or video.', 'error');
+                    return;
+                }
+                
+                // Check file size (max 16MB)
+                const maxSize = 16 * 1024 * 1024; // 16MB
+                if (file.size > maxSize) {
+                    showStatusMessage('File is too large. Maximum size is 16MB.', 'error');
+                    return;
+                }
+                
+                uploadedFile = file;
+                
+                // Show preview
+                if (elements.previewContainer) {
+                    elements.previewContainer.style.display = 'block';
+                }
+                
+                if (elements.previewContent) {
+                    elements.previewContent.innerHTML = '';
+                    
+                    if (file.type.startsWith('image/')) {
+                        const img = document.createElement('img');
+                        img.src = URL.createObjectURL(file);
+                        img.alt = 'Uploaded image preview';
+                        elements.previewContent.appendChild(img);
+                    } else if (file.type.startsWith('video/')) {
+                        const video = document.createElement('video');
+                        video.controls = true;
+                        video.src = URL.createObjectURL(file);
+                        elements.previewContent.appendChild(video);
+                    }
+                }
+                
+                showStatusMessage('File uploaded successfully', 'success');
+            }
+            
+            // Initialize drag and drop
+            if (elements.dropzone) {
+                // Prevent default drag behaviors
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    });
+                });
+                
+                // Add visual feedback when dragging over
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function() {
+                        this.classList.add('drag-over');
+                    });
+                });
+                
+                // Remove visual feedback when leaving
+                ['dragleave', 'drop', 'dragend'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function() {
+                        this.classList.remove('drag-over');
+                    });
+                });
+                
+                // Handle dropped files
+                elements.dropzone.addEventListener('drop', function(e) {
+                    const files = e.dataTransfer.files;
+                    if (files.length) {
+                        handleFiles(files);
+                    }
+                });
+                
+                // Make dropzone clickable
+                elements.dropzone.addEventListener('click', function() {
+                    elements.fileInput.click();
+                });
+            }
+            
+            // Handle file input change
+            if (elements.fileInput) {
+                elements.fileInput.addEventListener('change', function() {
+                    if (this.files && this.files.length) {
+                        handleFiles(this.files);
+                    }
+                });
+            }
+            
+            // Clear preview button
+            if (elements.clearPreviewBtn) {
+                elements.clearPreviewBtn.addEventListener('click', function() {
+                    if (elements.previewContent) {
+                        elements.previewContent.innerHTML = '';
+                        elements.previewContainer.style.display = 'none';
+                    }
+                    if (elements.fileInput) {
+                        elements.fileInput.value = '';
+                    }
+                    uploadedFile = null;
+                    showStatusMessage('Preview cleared', 'info');
+                });
+            }
+            
+            // Initialize presets dropdown
+            if (elements.presetSelect) {
+                // Clear existing options except the first one
+                while (elements.presetSelect.options.length > 1) {
+                    elements.presetSelect.remove(1);
+                }
+                
+                // Add presets to the dropdown
+                for (const [key, preset] of Object.entries(STYLE_PRESETS || {})) {
+                    const option = document.createElement('option');
+                    option.value = key;
+                    option.textContent = preset.name;
+                    elements.presetSelect.appendChild(option);
+                }
+                
+                // Set default preset and update description
+                if (elements.presetSelect.options.length > 0) {
+                    elements.presetSelect.value = 'artistic';
+                    if (elements.presetDescription && STYLE_PRESETS && STYLE_PRESETS['artistic']) {
+                        elements.presetDescription.textContent = STYLE_PRESETS['artistic'].description;
+                    }
+                }
+                
+                // Update description when preset changes
+                elements.presetSelect.addEventListener('change', function() {
+                    const selectedPreset = this.value;
+                    if (selectedPreset && STYLE_PRESETS && STYLE_PRESETS[selectedPreset] && elements.presetDescription) {
+                        elements.presetDescription.textContent = STYLE_PRESETS[selectedPreset].description;
+                    } else if (elements.presetDescription) {
+                        elements.presetDescription.textContent = '';
+                    }
+                });
+            }
+            
+            // Initialize color pickers
+            if (elements.colorPickers && elements.colorPickers.length) {
+                elements.colorPickers.forEach(picker => {
+                    if (picker) {
+                        picker.addEventListener('change', function() {
+                            if (window.updateStipplePreview) {
+                                updateStipplePreview();
+                            }
+                        });
+                    }
+                });
+            }
+            
+            // Link range sliders with input fields
+            function linkSliderWithInput(sliderID, inputID) {
+                const slider = document.getElementById(sliderID);
+                const input = document.getElementById(inputID);
+                
+                if (slider && input) {
+                    slider.addEventListener('input', function() {
+                        input.value = this.value;
+                        if (window.updateStipplePreview) {
+                            updateStipplePreview();
+                        }
+                    });
+                    
+                    input.addEventListener('change', function() {
+                        slider.value = this.value;
+                        if (window.updateStipplePreview) {
+                            updateStipplePreview();
+                        }
+                    });
+                }
+            }
+            
+            // Link all slider-input pairs
+            const sliderInputPairs = [
+                ['numPointsSlider', 'numPointsInput'],
+                ['thresholdSlider', 'thresholdInput'],
+                ['lineThicknessSlider', 'lineThicknessInput'],
+                ['stippleSizeSlider', 'stippleSizeInput'],
+                ['kernelRadiusSlider', 'kernelRadiusInput'],
+                ['kernelScaleSlider', 'kernelScaleInput'],
+                ['lbgIterations', 'lbgIterationsInput'],
+                ['lbgRegularity', 'lbgRegularityInput'],
+                ['stippleSizeVariation', 'stippleSizeVariationInput'],
+                ['edgeEmphasis', 'edgeEmphasisInput'],
+                ['cellStippleRatio', 'cellStippleRatioInput'],
+                ['lbgWeightFactor', 'lbgWeightFactorInput'],
+                ['gamma', 'gammaInput']
+            ];
+            
+            sliderInputPairs.forEach(([sliderID, inputID]) => {
+                linkSliderWithInput(sliderID, inputID);
+            });
+            
+            // Tab functionality
+            window.openTab = function(evt, tabName) {
+                const tabcontent = document.getElementsByClassName('tabcontent');
+                for (let i = 0; i < tabcontent.length; i++) {
+                    tabcontent[i].style.display = 'none';
+                }
+                
+                const tablinks = document.getElementsByClassName('tablinks');
+                for (let i = 0; i < tablinks.length; i++) {
+                    tablinks[i].className = tablinks[i].className.replace(' active', '');
+                }
+                
+                const tab = document.getElementById(tabName);
+                if (tab) {
+                    tab.style.display = 'block';
+                }
+                
+                if (evt && evt.currentTarget) {
+                    evt.currentTarget.className += ' active';
+                }
+            };
+            
+            // Initialize first tab as active
+            const firstTab = document.querySelector('.tablinks');
+            if (firstTab) {
+                firstTab.click();
+            }
+            
+            // Handle preview and process buttons
+            if (elements.previewBtn && elements.processBtn) {
+                elements.previewBtn.addEventListener('click', function() {
+                    handlePreviewOrProcess(true);
+                });
+                
+                elements.processBtn.addEventListener('click', function() {
+                    handlePreviewOrProcess(false);
+                });
+            }
+            
+            // Handle preview/process functionality
+            async function handlePreviewOrProcess(isPreview = true) {
+                if (!uploadedFile) {
+                    showStatusMessage('Please upload an image or video first', 'error');
+                    return;
+                }
+                
+                try {
+                    const formData = new FormData();
+                    formData.append('previewFile', uploadedFile);
+                    
+                    // Append all form parameters
+                    const form = document.querySelector('form');
+                    if (form) {
+                        const formDataObj = new FormData(form);
+                        for (const [key, value] of formDataObj.entries()) {
+                            formData.append(key, value);
+                        }
+                    }
+                    
+                    // Show progress
+                    if (elements.progressContainer && elements.progressBar) {
+                        elements.progressContainer.style.display = 'block';
+                        elements.progressBar.style.width = '0%';
+                    }
+                    
+                    const endpoint = isPreview ? '/voronoi_stippling/preview' : '/process';
+                    
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const result = await response.json();
+                    
+                    // Update progress
+                    if (elements.progressBar) {
+                        elements.progressBar.style.width = '100%';
+                    }
+                    
+                    // Display result
+                    if (elements.resultContent) {
+                        if (result.imageData) {
+                            elements.resultContent.innerHTML = `<img src="data:image/png;base64,${result.imageData}" alt="Processed result" class="process-result">`;
+                        } else if (result.error) {
+                            showStatusMessage(`Error: ${result.error}`, 'error');
+                        }
+                    }
+                    
+                    // Show download button if not in preview mode
+                    if (!isPreview && elements.downloadBtn) {
+                        elements.downloadBtn.style.display = 'inline-block';
+                        elements.downloadBtn.onclick = function() {
+                            const link = document.createElement('a');
+                            link.href = `data:image/png;base64,${result.imageData}`;
+                            link.download = 'result.png';
+                            link.click();
+                        };
+                    }
+                    
+                } catch (error) {
+                    console.error('Error:', error);
+                    showStatusMessage(`Error: ${error.message}`, 'error');
+                } finally {
+                    // Hide progress after a short delay
+                    setTimeout(() => {
+                        if (elements.progressContainer) {
+                            elements.progressContainer.style.display = 'none';
+                        }
+                    }, 1000);
+                }
+            }
+            
+            // Handle download button
+            if (elements.downloadBtn) {
+                elements.downloadBtn.style.display = 'none';
+                elements.downloadBtn.addEventListener('click', function() {
+                    const resultImage = elements.resultContent.querySelector('img');
+                    if (resultImage && resultImage.src) {
+                        const link = document.createElement('a');
+                        link.href = resultImage.src;
+                        link.download = 'result.png';
+                        link.click();
+                    }
+                });
+            }
+            
+            // Toggle kernel controls visibility
+            const drawKernels = document.getElementById('drawKernels');
+            const kernelControls = document.querySelectorAll('.kernel-controls');
+            
+            function updateKernelControlsVisibility() {
+                const isVisible = drawKernels && drawKernels.checked;
+                kernelControls.forEach(control => {
+                    control.style.display = isVisible ? 'block' : 'none';
+                });
+            }
+            
+            if (drawKernels) {
+                drawKernels.addEventListener('change', updateKernelControlsVisibility);
+                updateKernelControlsVisibility();
+            }
+            // DOM Elements
+            const elements = {
+                // Presets and UI
+                presetSelect: document.getElementById('presetSelect'),
+                presetDescription: document.getElementById('presetDescription'),
+                
+                // File handling
+                dropzone: document.getElementById('dropzone'),
+                fileInput: document.getElementById('fileInput'),
+                previewContainer: document.getElementById('previewContainer'),
+                previewContent: document.getElementById('previewContent'),
+                clearPreviewBtn: document.getElementById('clearPreviewBtn'),
+                
+                // Controls
+                previewBtn: document.getElementById('previewBtn'),
+                processBtn: document.getElementById('processBtn'),
+                downloadBtn: document.getElementById('downloadBtn'),
+                
+                // Output
+                outputArea: document.getElementById('outputArea'),
+                resultContent: document.getElementById('resultContent'),
+                statusMessages: document.getElementById('statusMessages'),
+                progressContainer: document.getElementById('progressContainer'),
+                progressBar: document.getElementById('progressBar'),
+                
+                // Color pickers
+                colorPickers: [
+                    'backgroundColorPicker',
+                    'outlineColorPicker',
+                    'fillColorPicker',
+                    'kernelColorPicker'
+                ].map(id => document.getElementById(id)).filter(Boolean)
+            };
+            
+            // Application state
+            let uploadedFile = null;
+            
+            // Helper functions
+            function showStatusMessage(message, type = 'info') {
+                if (!elements.statusMessages) return;
+                
+                const messageElement = document.createElement('div');
+                messageElement.className = `status-message ${type}`;
+                messageElement.textContent = message;
+                
+                elements.statusMessages.appendChild(messageElement);
+                
+                // Auto-remove after 5 seconds
+                setTimeout(() => {
+                    messageElement.remove();
+                }, 5000);
+            }
+            
+            function handleFiles(files) {
+                if (!files || !files.length) {
+                    showStatusMessage('No files selected', 'error');
+                    return;
+                }
+                
+                const file = files[0];
+                if (!file) {
+                    showStatusMessage('Invalid file', 'error');
+                    return;
+                }
+                
+                // Check file type
+                const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'];
+                if (!validTypes.includes(file.type)) {
+                    showStatusMessage('Invalid file type. Please upload an image or video.', 'error');
+                    return;
+                }
+                
+                // Check file size (max 16MB)
+                const maxSize = 16 * 1024 * 1024; // 16MB
+                if (file.size > maxSize) {
+                    showStatusMessage('File is too large. Maximum size is 16MB.', 'error');
+                    return;
+                }
+                
+                uploadedFile = file;
+                
+                // Show preview
+                if (elements.previewContainer) {
+                    elements.previewContainer.style.display = 'block';
+                }
+                
+                if (elements.previewContent) {
+                    elements.previewContent.innerHTML = '';
+                    
+                    if (file.type.startsWith('image/')) {
+                        const img = document.createElement('img');
+                        img.src = URL.createObjectURL(file);
+                        img.alt = 'Uploaded image preview';
+                        elements.previewContent.appendChild(img);
+                    } else if (file.type.startsWith('video/')) {
+                        const video = document.createElement('video');
+                        video.controls = true;
+                        video.src = URL.createObjectURL(file);
+                        elements.previewContent.appendChild(video);
+                    }
+                }
+                
+                showStatusMessage('File uploaded successfully', 'success');
+            }
+            
+            // Initialize drag and drop
+            if (elements.dropzone) {
+                // Prevent default drag behaviors
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    });
+                });
+                
+                // Add visual feedback when dragging over
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function() {
+                        this.classList.add('drag-over');
+                    });
+                });
+                
+                // Remove visual feedback when leaving
+                ['dragleave', 'drop', 'dragend'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function() {
+                        this.classList.remove('drag-over');
+                    });
+                });
+                
+                // Handle dropped files
+                elements.dropzone.addEventListener('drop', function(e) {
+                    const files = e.dataTransfer.files;
+                    if (files.length) {
+                        handleFiles(files);
+                    }
+                });
+                
+                // Make dropzone clickable
+                elements.dropzone.addEventListener('click', function() {
+                    elements.fileInput.click();
+                });
+            }
+            
+            // Handle file input change
+            if (elements.fileInput) {
+                elements.fileInput.addEventListener('change', function() {
+                    if (this.files && this.files.length) {
+                        handleFiles(this.files);
+                    }
+                });
+            }
+            
+            // Clear preview button
+            if (elements.clearPreviewBtn) {
+                elements.clearPreviewBtn.addEventListener('click', function() {
+                    if (elements.previewContent) {
+                        elements.previewContent.innerHTML = '';
+                        elements.previewContainer.style.display = 'none';
+                    }
+                    if (elements.fileInput) {
+                        elements.fileInput.value = '';
+                    }
+                    uploadedFile = null;
+                    showStatusMessage('Preview cleared', 'info');
+                });
+            }
+            // DOM Elements
+            const elements = {
+                // Presets and UI
+                presetSelect: document.getElementById('presetSelect'),
+                presetDescription: document.getElementById('presetDescription'),
+                
+                // File handling
+                dropzone: document.getElementById('dropzone'),
+                fileInput: document.getElementById('fileInput'),
+                previewContainer: document.getElementById('previewContainer'),
+                previewContent: document.getElementById('previewContent'),
+                clearPreviewBtn: document.getElementById('clearPreviewBtn'),
+                
+                // Controls
+                previewBtn: document.getElementById('previewBtn'),
+                processBtn: document.getElementById('processBtn'),
+                downloadBtn: document.getElementById('downloadBtn'),
+                
+                // Output
+                outputArea: document.getElementById('outputArea'),
+                resultContent: document.getElementById('resultContent'),
+                statusMessages: document.getElementById('statusMessages'),
+                progressContainer: document.getElementById('progressContainer'),
+                progressBar: document.getElementById('progressBar'),
+                
+                // Color pickers
+                colorPickers: [
+                    'backgroundColorPicker',
+                    'outlineColorPicker',
+                    'fillColorPicker',
+                    'kernelColorPicker'
+                ].map(id => document.getElementById(id)).filter(Boolean)
+            };
+            
+            // Application state
+            let uploadedFile = null;
+            
+            // Helper functions
+            function showStatusMessage(message, type = 'info') {
+                if (!elements.statusMessages) return;
+                
+                const messageElement = document.createElement('div');
+                messageElement.className = `status-message ${type}`;
+                messageElement.textContent = message;
+                
+                elements.statusMessages.appendChild(messageElement);
+                
+                // Auto-remove after 5 seconds
+                setTimeout(() => {
+                    messageElement.remove();
+                }, 5000);
+            }
+            
+            function handleFiles(files) {
+                if (!files || !files.length) {
+                    showStatusMessage('No files selected', 'error');
+                    return;
+                }
+                
+                const file = files[0];
+                if (!file) {
+                    showStatusMessage('Invalid file', 'error');
+                    return;
+                }
+                
+                // Check file type
+                const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'];
+                if (!validTypes.includes(file.type)) {
+                    showStatusMessage('Invalid file type. Please upload an image or video.', 'error');
+                    return;
+                }
+                
+                // Check file size (max 16MB)
+                const maxSize = 16 * 1024 * 1024; // 16MB
+                if (file.size > maxSize) {
+                    showStatusMessage('File is too large. Maximum size is 16MB.', 'error');
+                    return;
+                }
+                
+                uploadedFile = file;
+                
+                // Show preview
+                if (elements.previewContainer) {
+                    elements.previewContainer.style.display = 'block';
+                }
+                
+                if (elements.previewContent) {
+                    elements.previewContent.innerHTML = '';
+                    
+                    if (file.type.startsWith('image/')) {
+                        const img = document.createElement('img');
+                        img.src = URL.createObjectURL(file);
+                        img.alt = 'Uploaded image preview';
+                        elements.previewContent.appendChild(img);
+                    } else if (file.type.startsWith('video/')) {
+                        const video = document.createElement('video');
+                        video.controls = true;
+                        video.src = URL.createObjectURL(file);
+                        elements.previewContent.appendChild(video);
+                    }
+                }
+                
+                showStatusMessage('File uploaded successfully', 'success');
+            }
+            
+            // Initialize drag and drop
+            if (elements.dropzone) {
+                // Prevent default drag behaviors
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    });
+                });
+                
+                // Add visual feedback when dragging over
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function() {
+                        this.classList.add('drag-over');
+                    });
+                });
+                
+                // Remove visual feedback when leaving
+                ['dragleave', 'drop', 'dragend'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function() {
+                        this.classList.remove('drag-over');
+                    });
+                });
+                
+                // Handle dropped files
+                elements.dropzone.addEventListener('drop', function(e) {
+                    const files = e.dataTransfer.files;
+                    if (files.length) {
+                        handleFiles(files);
+                    }
+                });
+                
+                // Make dropzone clickable
+                elements.dropzone.addEventListener('click', function() {
+                    elements.fileInput.click();
+                });
+            }
+            
+            // Handle file input change
+            if (elements.fileInput) {
+                elements.fileInput.addEventListener('change', function() {
+                    if (this.files && this.files.length) {
+                        handleFiles(this.files);
+                    }
+                });
+            }
+            
+            // Clear preview button
+            if (elements.clearPreviewBtn) {
+                elements.clearPreviewBtn.addEventListener('click', function() {
+                    if (elements.previewContent) {
+                        elements.previewContent.innerHTML = '';
+                        elements.previewContainer.style.display = 'none';
+                    }
+                    if (elements.fileInput) {
+                        elements.fileInput.value = '';
+                    }
+                    uploadedFile = null;
+                    showStatusMessage('Preview cleared', 'info');
+                });
+            }
+            
+            // Initialize presets dropdown
+            if (elements.presetSelect) {
+                // Clear existing options except the first one
+                while (elements.presetSelect.options.length > 1) {
+                    elements.presetSelect.remove(1);
+                }
+                
+                // Add presets to the dropdown
+                for (const [key, preset] of Object.entries(STYLE_PRESETS || {})) {
+                    const option = document.createElement('option');
+                    option.value = key;
+                    option.textContent = preset.name;
+                    elements.presetSelect.appendChild(option);
+                }
+                
+                // Set default preset and update description
+                if (elements.presetSelect.options.length > 0) {
+                    elements.presetSelect.value = 'artistic';
+                    if (elements.presetDescription && STYLE_PRESETS && STYLE_PRESETS['artistic']) {
+                        elements.presetDescription.textContent = STYLE_PRESETS['artistic'].description;
+                    }
+                }
+                
+                // Update description when preset changes
+                elements.presetSelect.addEventListener('change', function() {
+                    const selectedPreset = this.value;
+                    if (selectedPreset && STYLE_PRESETS && STYLE_PRESETS[selectedPreset] && elements.presetDescription) {
+                        elements.presetDescription.textContent = STYLE_PRESETS[selectedPreset].description;
+                    } else if (elements.presetDescription) {
+                        elements.presetDescription.textContent = '';
+                    }
+                });
+            }
+            
+            // Initialize color pickers
+            if (elements.colorPickers && elements.colorPickers.length) {
+                elements.colorPickers.forEach(picker => {
+                    if (picker) {
+                        picker.addEventListener('change', function() {
+                            if (window.updateStipplePreview) {
+                                updateStipplePreview();
+                            }
+                        });
+                    }
+                });
+            }
+            
+            // Link range sliders with input fields
+            function linkSliderWithInput(sliderID, inputID) {
+                const slider = document.getElementById(sliderID);
+                const input = document.getElementById(inputID);
+                
+                if (slider && input) {
+                    slider.addEventListener('input', function() {
+                        input.value = this.value;
+                        if (window.updateStipplePreview) {
+                            updateStipplePreview();
+                        }
+                    });
+                    
+                    input.addEventListener('change', function() {
+                        slider.value = this.value;
+                        if (window.updateStipplePreview) {
+                            updateStipplePreview();
+                        }
+                    });
+                }
+            }
+            
+            // Link all slider-input pairs
+            const sliderInputPairs = [
+                ['numPointsSlider', 'numPointsInput'],
+                ['thresholdSlider', 'thresholdInput'],
+                ['lineThicknessSlider', 'lineThicknessInput'],
+                ['stippleSizeSlider', 'stippleSizeInput'],
+                ['kernelRadiusSlider', 'kernelRadiusInput'],
+                ['kernelScaleSlider', 'kernelScaleInput'],
+                ['lbgIterations', 'lbgIterationsInput'],
+                ['lbgRegularity', 'lbgRegularityInput'],
+                ['stippleSizeVariation', 'stippleSizeVariationInput'],
+                ['edgeEmphasis', 'edgeEmphasisInput'],
+                ['cellStippleRatio', 'cellStippleRatioInput'],
+                ['lbgWeightFactor', 'lbgWeightFactorInput'],
+                ['gamma', 'gammaInput']
+            ];
+            
+            sliderInputPairs.forEach(([sliderID, inputID]) => {
+                linkSliderWithInput(sliderID, inputID);
+            });
+            
+            // Tab functionality
+            window.openTab = function(evt, tabName) {
+                const tabcontent = document.getElementsByClassName('tabcontent');
+                for (let i = 0; i < tabcontent.length; i++) {
+                    tabcontent[i].style.display = 'none';
+                }
+                
+                const tablinks = document.getElementsByClassName('tablinks');
+                for (let i = 0; i < tablinks.length; i++) {
+                    tablinks[i].className = tablinks[i].className.replace(' active', '');
+                }
+                
+                const tab = document.getElementById(tabName);
+                if (tab) {
+                    tab.style.display = 'block';
+                }
+                
+                if (evt && evt.currentTarget) {
+                    evt.currentTarget.className += ' active';
+                }
+            };
+            
+            // Initialize first tab as active
+            const firstTab = document.querySelector('.tablinks');
+            if (firstTab) {
+                firstTab.click();
+            }
+            
+            // Handle preview and process buttons
+            if (elements.previewBtn && elements.processBtn) {
+                elements.previewBtn.addEventListener('click', function() {
+                    handlePreviewOrProcess(true);
+                });
+                
+                elements.processBtn.addEventListener('click', function() {
+                    handlePreviewOrProcess(false);
+                });
+            }
+            
+            // Handle preview/process functionality
+            async function handlePreviewOrProcess(isPreview = true) {
+                if (!uploadedFile) {
+                    showStatusMessage('Please upload an image or video first', 'error');
+                    return;
+                }
+                
+                try {
+                    const formData = new FormData();
+                    formData.append('previewFile', uploadedFile);
+                    
+                    // Append all form parameters
+                    const form = document.querySelector('form');
+                    if (form) {
+                        const formDataObj = new FormData(form);
+                        for (const [key, value] of formDataObj.entries()) {
+                            formData.append(key, value);
+                        }
+                    }
+                    
+                    // Show progress
+                    if (elements.progressContainer && elements.progressBar) {
+                        elements.progressContainer.style.display = 'block';
+                        elements.progressBar.style.width = '0%';
+                    }
+                    
+                    const endpoint = isPreview ? '/voronoi_stippling/preview' : '/process';
+                    
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const result = await response.json();
+                    
+                    // Update progress
+                    if (elements.progressBar) {
+                        elements.progressBar.style.width = '100%';
+                    }
+                    
+                    // Display result
+                    if (elements.resultContent) {
+                        if (result.imageData) {
+                            elements.resultContent.innerHTML = `<img src="data:image/png;base64,${result.imageData}" alt="Processed result" class="process-result">`;
+                        } else if (result.error) {
+                            showStatusMessage(`Error: ${result.error}`, 'error');
+                        }
+                    }
+                    
+                    // Show download button if not in preview mode
+                    if (!isPreview && elements.downloadBtn) {
+                        elements.downloadBtn.style.display = 'inline-block';
+                        elements.downloadBtn.onclick = function() {
+                            const link = document.createElement('a');
+                            link.href = `data:image/png;base64,${result.imageData}`;
+                            link.download = 'result.png';
+                            link.click();
+                        };
+                    }
+                    
+                } catch (error) {
+                    console.error('Error:', error);
+                    showStatusMessage(`Error: ${error.message}`, 'error');
+                } finally {
+                    // Hide progress after a short delay
+                    setTimeout(() => {
+                        if (elements.progressContainer) {
+                            elements.progressContainer.style.display = 'none';
+                        }
+                    }, 1000);
+                }
+            }
+            
+            // Handle download button
+            if (elements.downloadBtn) {
+                elements.downloadBtn.style.display = 'none';
+                elements.downloadBtn.addEventListener('click', function() {
+                    const resultImage = elements.resultContent.querySelector('img');
+                    if (resultImage && resultImage.src) {
+                        const link = document.createElement('a');
+                        link.href = resultImage.src;
+                        link.download = 'result.png';
+                        link.click();
+                    }
+                });
+            }
+            
+            // Toggle kernel controls visibility
+            const drawKernels = document.getElementById('drawKernels');
+            const kernelControls = document.querySelectorAll('.kernel-controls');
+            
+            function updateKernelControlsVisibility() {
+                const isVisible = drawKernels && drawKernels.checked;
+                kernelControls.forEach(control => {
+                    control.style.display = isVisible ? 'block' : 'none';
+                });
+            }
+            
+            if (drawKernels) {
+                drawKernels.addEventListener('change', updateKernelControlsVisibility);
+                updateKernelControlsVisibility();
+            }
+            // DOM Elements
+            const elements = {
+                // Presets and UI
+                presetSelect: document.getElementById('presetSelect'),
+                presetDescription: document.getElementById('presetDescription'),
+                
+                // File handling
+                dropzone: document.getElementById('dropzone'),
+                fileInput: document.getElementById('fileInput'),
+                previewContainer: document.getElementById('previewContainer'),
+                previewContent: document.getElementById('previewContent'),
+                clearPreviewBtn: document.getElementById('clearPreviewBtn'),
+                
+                // Controls
+                previewBtn: document.getElementById('previewBtn'),
+                processBtn: document.getElementById('processBtn'),
+                downloadBtn: document.getElementById('downloadBtn'),
+                
+                // Output
+                outputArea: document.getElementById('outputArea'),
+                resultContent: document.getElementById('resultContent'),
+                statusMessages: document.getElementById('statusMessages'),
+                progressContainer: document.getElementById('progressContainer'),
+                progressBar: document.getElementById('progressBar'),
+                
+                // Color pickers
+                colorPickers: [
+                    'backgroundColorPicker',
+                    'outlineColorPicker',
+                    'fillColorPicker',
+                    'kernelColorPicker'
+                ].map(id => document.getElementById(id)).filter(Boolean)
+            };
+            
+            // Application state
+            let uploadedFile = null;
+            
+            // Helper functions
+            function showStatusMessage(message, type = 'info') {
+                if (!elements.statusMessages) return;
+                
+                const messageElement = document.createElement('div');
+                messageElement.className = `status-message ${type}`;
+                messageElement.textContent = message;
+                
+                elements.statusMessages.appendChild(messageElement);
+                
+                // Auto-remove after 5 seconds
+                setTimeout(() => {
+                    messageElement.remove();
+                }, 5000);
+            }
+            
+            function handleFiles(files) {
+                if (!files || !files.length) {
+                    showStatusMessage('No files selected', 'error');
+                    return;
+                }
+                
+                const file = files[0];
+                if (!file) {
+                    showStatusMessage('Invalid file', 'error');
+                    return;
+                }
+                
+                // Check file type
+                const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'];
+                if (!validTypes.includes(file.type)) {
+                    showStatusMessage('Invalid file type. Please upload an image or video.', 'error');
+                    return;
+                }
+                
+                // Check file size (max 16MB)
+                const maxSize = 16 * 1024 * 1024; // 16MB
+                if (file.size > maxSize) {
+                    showStatusMessage('File is too large. Maximum size is 16MB.', 'error');
+                    return;
+                }
+                
+                uploadedFile = file;
+                
+                // Show preview
+                if (elements.previewContainer) {
+                    elements.previewContainer.style.display = 'block';
+                }
+                
+                if (elements.previewContent) {
+                    elements.previewContent.innerHTML = '';
+                    
+                    if (file.type.startsWith('image/')) {
+                        const img = document.createElement('img');
+                        img.src = URL.createObjectURL(file);
+                        img.alt = 'Uploaded image preview';
+                        elements.previewContent.appendChild(img);
+                    } else if (file.type.startsWith('video/')) {
+                        const video = document.createElement('video');
+                        video.controls = true;
+                        video.src = URL.createObjectURL(file);
+                        elements.previewContent.appendChild(video);
+                    }
+                }
+                
+                showStatusMessage('File uploaded successfully', 'success');
+            }
+            
+            // Initialize drag and drop
+            if (elements.dropzone) {
+                // Prevent default drag behaviors
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    });
+                });
+                
+                // Add visual feedback when dragging over
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function() {
+                        this.classList.add('drag-over');
+                    });
+                });
+                
+                // Remove visual feedback when leaving
+                ['dragleave', 'drop', 'dragend'].forEach(eventName => {
+                    elements.dropzone.addEventListener(eventName, function() {
+                        this.classList.remove('drag-over');
+                    });
+                });
+                
+                // Handle dropped files
+                elements.dropzone.addEventListener('drop', function(e) {
+                    const files = e.dataTransfer.files;
+                    if (files.length) {
+                        handleFiles(files);
+                    }
+                });
+                
+                // Make dropzone clickable
+                elements.dropzone.addEventListener('click', function() {
+                    elements.fileInput.click();
+                });
+            }
+            
+            // Handle file input change
+            if (elements.fileInput) {
+                elements.fileInput.addEventListener('change', function() {
+                    if (this.files && this.files.length) {
+                        handleFiles(this.files);
+                    }
+                });
+            }
+            
+            // Clear preview button
+            if (elements.clearPreviewBtn) {
+                elements.clearPreviewBtn.addEventListener('click', function() {
+                    if (elements.previewContent) {
+                        elements.previewContent.innerHTML = '';
+                        elements.previewContainer.style.display = 'none';
+                    }
+                    if (elements.fileInput) {
+                        elements.fileInput.value = '';
+                    }
+                    uploadedFile = null;
+                    showStatusMessage('Preview cleared', 'info');
+                });
+            }
+            // DOM Elements
+            const elements = {
+                // Presets and UI
+                presetSelect: document.getElementById('presetSelect'),
+                presetDescription: document.getElementById('presetDescription'),
+                
+                // File handling
+                dropzone: document.getElementById('dropzone'),
+                fileInput: document.getElementById('fileInput'),
+                previewContainer: document.getElementById('previewContainer'),
+                previewContent: document.getElementById('previewContent'),
+                clearPreviewBtn: document.getElementById('clearPreviewBtn'),
+                
+                // Controls
+                previewBtn: document.getElementById('previewBtn'),
+                processBtn: document.getElementById('processBtn'),
+                downloadBtn: document.getElementById('downloadBtn'),
+                
+                // Output
+                outputArea: document.getElementById('outputArea'),
+                resultContent: document.getElementById('resultContent'),
+                statusMessages: document.getElementById('statusMessages'),
+                progressContainer: document.getElementById('progressContainer'),
+                progressBar: document.getElementById('progressBar'),
+                
+                // Color pickers
+                colorPickers: [
+                    'backgroundColorPicker',
+                    'outlineColorPicker',
+                    'fillColorPicker',
+                    'kernelColorPicker'
+                ].map(id => document.getElementById(id)).filter(Boolean)
+            };
+            
+            // Application state
+            let uploadedFile = null;
+            
+            // Helper functions
+            function showStatusMessage(message, type = 'info') {
+                if (!elements.statusMessages) return;
+                
+                const messageElement = document.createElement('div');
+                messageElement.className = `status-message ${type}`;
+                messageElement.textContent = message;
+                
+                elements.statusMessages.appendChild(messageElement);
+                
+                // Auto-remove after 5 seconds
+                setTimeout(() => {
+                    messageElement.remove();
+                }, 5000);
+            }
+            
+            function handleFiles(files) {
+                if (!files || !files.length) {
+                    showStatusMessage('No files selected', 'error');
+                    return;
+                }
+                
+                const file = files[0];
+                if (!file) {
+                    showStatusMessage('Invalid file', 'error');
+                    return;
+                }
+                
+                // Check file type
+                const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/webm'];
+                if (!validTypes.includes(file.type)) {
+                    showStatusMessage('Invalid file type. Please upload an image or video.', 'error');
+                    return;
+                }
+                
+                // Check file size (max 16MB)
+                const maxSize = 16 * 1024 * 1024; // 16MB
+                if (file.size > maxSize) {
+                    showStatusMessage('File is too large. Maximum size is 16MB.', 'error');
+                    return;
+                }
+                
+                uploadedFile = file;
+                
+                // Show preview
+                if (elements.previewContainer) {
+                    elements.previewContainer.style.display = 'block';
+                }
+                
+                if (elements.previewContent) {
+                    elements.previewContent.innerHTML = '';
+                    
+                    if (file.type.startsWith('image/')) {
+                        const img = document.createElement('img');
+                        img.src = URL.createObjectURL(file);
+                        img.alt = 'Uploaded image preview';
+                        elements.previewContent.appendChild(img);
+                    } else if (file.type.startsWith('video/')) {
+                        const video = document.createElement('video');
+                        video.controls = true;
+                        video.src = URL.createObjectURL(file);
+                        elements.previewContent.appendChild(video);
+                    }
+                }
+                
+                showStatusMessage('File uploaded successfully', 'success');
+            }
+            
+            // Initialize presets dropdown
+            if (elements.presetSelect) {
+                // Clear existing options except the first one
+                while (elements.presetSelect.options.length > 1) {
+                    elements.presetSelect.remove(1);
+                }
+                
+                // Add presets to the dropdown
+                for (const [key, preset] of Object.entries(STYLE_PRESETS)) {
+                    const option = document.createElement('option');
+                    option.value = key;
+                    option.textContent = preset.name;
+                    elements.presetSelect.appendChild(option);
+                }
+                
+                // Set default preset and update description
+                elements.presetSelect.value = 'artistic';
+                if (elements.presetDescription) {
+                    elements.presetDescription.textContent = STYLE_PRESETS['artistic'].description;
+                }
+                
+                // Update description when preset changes
+                elements.presetSelect.addEventListener('change', function() {
+                    const selectedPreset = this.value;
+                    if (selectedPreset && STYLE_PRESETS[selectedPreset] && elements.presetDescription) {
+                        elements.presetDescription.textContent = STYLE_PRESETS[selectedPreset].description;
+                    } else if (elements.presetDescription) {
+                        elements.presetDescription.textContent = '';
+                    }
+                });
+            }
+            
+            // Initialize color pickers
+            elements.colorPickers.forEach(picker => {
+                    picker.addEventListener('change', function() {
+                        if (window.updateStipplePreview) {
+                            updateStipplePreview();
+                        }
+                    });
+                }
+            });
+            
+            // Link range sliders with input fields
+            function linkSliderWithInput(sliderID, inputID) {
+                const slider = document.getElementById(sliderID);
+                const input = document.getElementById(inputID);
+                
+                slider.addEventListener('input', function() {
+                    input.value = this.value;
+                });
+                
+                input.addEventListener('change', function() {
+                    slider.value = this.value;
+                });
+            }
+            
+            // Link all slider-input pairs (already handled above)
+            linkSliderWithInput('stippleSizeSlider', 'stippleSizeInput');
+            linkSliderWithInput('kernelRadiusSlider', 'kernelRadiusInput');
+            linkSliderWithInput('kernelScaleSlider', 'kernelScaleInput');
+            linkSliderWithInput('lbgIterations', 'lbgIterationsInput');
+            linkSliderWithInput('lbgRegularity', 'lbgRegularityInput');
+            linkSliderWithInput('stippleSizeVariation', 'stippleSizeVariationInput');
+            linkSliderWithInput('edgeEmphasis', 'edgeEmphasisInput');
+            linkSliderWithInput('cellStippleRatio', 'cellStippleRatioInput');
+            linkSliderWithInput('lbgWeightFactor', 'lbgWeightFactorInput');
+            linkSliderWithInput('gamma', 'gammaInput');
+            
+            // Implement tabbed interface
+            window.openTab = function(evt, tabName) {
+                var i, tabcontent, tablinks;
+                
+                tabcontent = document.getElementsByClassName("tabcontent");
+                for (i = 0; i < tabcontent.length; i++) {
+                    tabcontent[i].style.display = "none";
+                }
+                
+                tablinks = document.getElementsByClassName("tablinks");
+                for (i = 0; i < tablinks.length; i++) {
+                    tablinks[i].className = tablinks[i].className.replace(" active", "");
+                }
+                
+                document.getElementById(tabName).style.display = "block";
+                evt.currentTarget.className += " active";
+            }
+            
+            // File upload handling - DOM elements
+            const dropzone = document.getElementById('dropzone');
+            const fileInput = document.getElementById('fileInput');
+            const previewContainer = document.getElementById('previewContainer');
+            const previewContent = document.getElementById('previewContent');
+            const clearPreviewBtn = document.getElementById('clearPreviewBtn');
+            const outputArea = document.getElementById('outputArea');
+            const resultContent = document.getElementById('resultContent');
+            const previewBtn = document.getElementById('previewBtn');
+            const processBtn = document.getElementById('processBtn');
+            const progressContainer = document.getElementById('progressContainer');
+            const progressBar = document.getElementById('progressBar');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const statusMessages = document.getElementById('statusMessages');
+            
+            // Application state
+            let uploadedFile = null;
+
+            // Initialize when DOM is loaded
+            document.addEventListener('DOMContentLoaded', function() {
+                // Set up file input change handler
+                if (fileInput) {
+                    fileInput.addEventListener('change', function() {
+                        if (this.files && this.files.length > 0) {
+                            handleFiles(this.files);
+                        }
+                    });
+                }
+
+                // Set up preview and process buttons
+                if (previewBtn) {
+                    previewBtn.addEventListener('click', () => handlePreviewOrProcess(true));
+                }
+                if (processBtn) {
+                    processBtn.addEventListener('click', () => handlePreviewOrProcess(false));
+                }
+
+                // Set up clear preview button
+                if (clearPreviewBtn) {
+                    clearPreviewBtn.addEventListener('click', function() {
+                        fileInput.value = '';
+                        uploadedFile = null;
+                        previewContainer.style.display = 'none';
+                        previewContent.innerHTML = '';
+                        outputArea.style.display = 'none';
+                        showStatusMessage('Preview cleared', 'info');
+                    });
+
+    // Check file size (max 16MB)
+    const maxSize = 16 * 1024 * 1024; // 16MB
+    if (file.size > maxSize) {
+        showStatusMessage('File is too large. Maximum size is 16MB.', 'error');
+        return;
+    }
+
+    uploadedFile = file;
+
+    // Show preview
+    if (elements.previewContainer) {
+        elements.previewContainer.style.display = 'block';
+    }
+
+    if (elements.previewContent) {
+        elements.previewContent.innerHTML = '';
+
+        if (file.type.startsWith('image/')) {
+            const img = document.createElement('img');
+            img.src = URL.createObjectURL(file);
+            img.alt = 'Uploaded image preview';
+            elements.previewContent.appendChild(img);
+        } else if (file.type.startsWith('video/')) {
+            const video = document.createElement('video');
+            video.controls = true;
+            video.src = URL.createObjectURL(file);
+            elements.previewContent.appendChild(video);
+        }
+    }
+
+    showStatusMessage('File uploaded successfully', 'success');
+}
+
+// Initialize presets dropdown
+if (elements.presetSelect) {
+    // Clear existing options except the first one
+    while (elements.presetSelect.options.length > 1) {
+        elements.presetSelect.remove(1);
+    }
+
+    // Add presets to the dropdown
+    for (const [key, preset] of Object.entries(STYLE_PRESETS)) {
+        const option = document.createElement('option');
+        option.value = key;
+        option.textContent = preset.name;
+        elements.presetSelect.appendChild(option);
+    }
+
+    // Set default preset and update description
+    elements.presetSelect.value = 'artistic';
+    if (elements.presetDescription) {
+        elements.presetDescription.textContent = STYLE_PRESETS['artistic'].description;
+    }
+
+    // Update description when preset changes
+    elements.presetSelect.addEventListener('change', function() {
+        const selectedPreset = this.value;
+        if (selectedPreset && STYLE_PRESETS[selectedPreset] && elements.presetDescription) {
+            elements.presetDescription.textContent = STYLE_PRESETS[selectedPreset].description;
+        } else if (elements.presetDescription) {
+            elements.presetDescription.textContent = '';
+        }
+    });
+}
+
+// Initialize color pickers
+elements.colorPickers.forEach(picker => {
+    picker.addEventListener('change', function() {
+        if (window.updateStipplePreview) {
+            updateStipplePreview();
+        }
+    });
+});
+
+// Link range sliders with input fields
+function linkSliderWithInput(sliderID, inputID) {
+    const slider = document.getElementById(sliderID);
+    const input = document.getElementById(inputID);
+
+    slider.addEventListener('input', function() {
+        input.value = this.value;
+    });
+
+    input.addEventListener('change', function() {
+        slider.value = this.value;
+    });
+}
+
+// Link all slider-input pairs
+linkSliderWithInput('numPointsSlider', 'numPointsInput');
+linkSliderWithInput('thresholdSlider', 'thresholdInput');
+linkSliderWithInput('lineThicknessSlider', 'lineThicknessInput');
+linkSliderWithInput('stippleSizeSlider', 'stippleSizeInput');
+linkSliderWithInput('kernelRadiusSlider', 'kernelRadiusInput');
+linkSliderWithInput('kernelScaleSlider', 'kernelScaleInput');
+linkSliderWithInput('lbgIterations', 'lbgIterationsInput');
+linkSliderWithInput('lbgRegularity', 'lbgRegularityInput');
+linkSliderWithInput('stippleSizeVariation', 'stippleSizeVariationInput');
+linkSliderWithInput('edgeEmphasis', 'edgeEmphasisInput');
+linkSliderWithInput('cellStippleRatio', 'cellStippleRatioInput');
+linkSliderWithInput('lbgWeightFactor', 'lbgWeightFactorInput');
+linkSliderWithInput('gamma', 'gammaInput');
+
+// Implement tabbed interface
+window.openTab = function(evt, tabName) {
+    var i, tabcontent, tablinks;
+
+    tabcontent = document.getElementsByClassName("tabcontent");
+    for (i = 0; i < tabcontent.length; i++) {
+        tabcontent[i].style.display = "none";
+    }
+
+    tablinks = document.getElementsByClassName("tablinks");
+    for (i = 0; i < tablinks.length; i++) {
+        tablinks[i].className = tablinks[i].className.replace(" active", "");
+    }
+
+    document.getElementById(tabName).style.display = "block";
+    evt.currentTarget.className += " active";
+}
+
+// File upload handling - DOM elements (already declared above)
+const previewContent = document.getElementById('previewContent');
+const clearPreviewBtn = document.getElementById('clearPreviewBtn');
+const outputArea = document.getElementById('outputArea');
+const resultContent = document.getElementById('resultContent');
+const previewBtn = document.getElementById('previewBtn');
+const processBtn = document.getElementById('processBtn');
+const progressContainer = document.getElementById('progressContainer');
+const progressBar = document.getElementById('progressBar');
+const downloadBtn = document.getElementById('downloadBtn');
+const statusMessages = document.getElementById('statusMessages');
+
+// Application state
+let uploadedFile = null;
+
+// Initialize when DOM is loaded
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize drag and drop
+    if (elements.dropzone) {
+        // Prevent default drag behaviors
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            elements.dropzone.addEventListener(eventName, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+        });
+
+        // Add visual feedback when dragging over
+        ['dragenter', 'dragover'].forEach(eventName => {
+            elements.dropzone.addEventListener(eventName, function() {
+                this.classList.add('drag-over');
+            });
+        });
+
+        // Remove visual feedback when leaving
+        ['dragleave', 'drop', 'dragend'].forEach(eventName => {
+            elements.dropzone.addEventListener(eventName, function() {
+                this.classList.remove('drag-over');
+                
+                const file = files[0];
+                if (!file) {
+                    showStatusMessage('Invalid file', 'error');
+                    return;
+                }
+                
+                const fileType = file.type || '';
+                const fileName = file.name || '';
+                const fileExt = fileName.split('.').pop().toLowerCase();
+                const allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'mp4', 'webm'];
+                const maxSize = 16 * 1024 * 1024; // 16MB
+                
+                // Check file size
+                if (file.size > maxSize) {
+                    showStatusMessage(`File too large. Maximum size is ${maxSize / (1024 * 1024)}MB`, 'error');
+                    return;
+                }
+                
+                // Check file extension
+                if (!allowedExtensions.includes(fileExt)) {
+                    showStatusMessage('Unsupported file type. Please upload an image or video file.', 'error');
+                    return;
+                }
+                
+                uploadedFile = file;
+                previewContainer.style.display = 'block';
+                previewContent.innerHTML = '';
+                
+                try {
+                    const reader = new FileReader();
+                    
+                    reader.onload = function(e) {
+                        if (fileType.startsWith('image/')) {
+                            const img = document.createElement('img');
+                            img.classList.add('preview-image');
+                            img.alt = 'Uploaded image preview';
+                            img.src = e.target.result;
+                            previewContent.appendChild(img);
+                            showStatusMessage('Image loaded successfully', 'success');
+                        } else if (fileType.startsWith('video/')) {
+                            const video = document.createElement('video');
+                            video.classList.add('preview-image');
+                            video.controls = true;
+                            video.autoplay = false;
+                            
+                            const source = document.createElement('source');
+                            source.src = e.target.result;
+                            source.type = fileType;
+                            video.appendChild(source);
+                            previewContent.appendChild(video);
+                            showStatusMessage('Video loaded successfully', 'success');
+                        }
+                    };
+                    
+                    reader.onerror = function() {
+                        throw new Error('Failed to load file');
+                    };
+                    
+                    if (fileType.startsWith('image/')) {
+                        reader.readAsDataURL(file);
+                    } else if (fileType.startsWith('video/')) {
+                        reader.readAsDataURL(file);
+                    } else {
+                        throw new Error('Unsupported file type');
+                    }
+                } catch (error) {
+                    console.error('Error handling file:', error);
+                    showStatusMessage(`Error: ${error.message}`, 'error');
+                    previewContent.innerHTML = '';
+                    uploadedFile = null;
+                }
+            }
+            
+            clearPreviewBtn.addEventListener('click', function() {
+                previewContent.innerHTML = '';
+                previewContainer.style.display = 'none';
+                uploadedFile = null;
+                fileInput.value = '';
+            });
+            
+            // Preview button click handler
+            const previewBtn = document.getElementById('previewBtn');
+            const processBtn = document.getElementById('processBtn');
+            const outputArea = document.getElementById('outputArea');
+            const resultContent = document.getElementById('resultContent');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const statusMessages = document.getElementById('statusMessages');
+            const progressContainer = document.getElementById('progressContainer');
+            const progressBar = document.getElementById('progressBar');
+            
+            async function handlePreviewOrProcess(isPreview = true) {
+                if (!uploadedFile) {
+                    showStatusMessage('Please upload an image or video first', 'error');
+                    return;
+                }
+                
+                try {
+                    const formData = new FormData();
+                    // Append the file with the correct field name that matches the server's expectation
+                    formData.append('previewFile', uploadedFile);
+                    
+                    // Append all parameter values to formData
+                    appendAllParametersToFormData(formData);
+                    
+                    // Show progress indicator
+                    progressContainer.style.display = 'block';
+                    progressBar.style.width = '10%';
+                    
+                    const endpoint = isPreview ? '/voronoi_stippling/preview' : '/process';
+                    
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        body: formData,
+                        // Don't set Content-Type header, let the browser set it with the boundary
+                        credentials: 'same-origin'
+                    });
+                    
+                    progressBar.style.width = '50%';
+                    
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    progressBar.style.width = '100%';
+                    
+                    if (data.success) {
+                        outputArea.style.display = 'block';
+                        if (data.image_url) {
+                            resultContent.innerHTML = `<img src="${data.image_url}" alt="${isPreview ? 'Preview' : 'Processed'} Result" class="result-image">`;
+                        }
+                        showStatusMessage(`${isPreview ? 'Preview' : 'Processing'} completed successfully`, 'success');
+                        
+                        if (data.download_url) {
+                            const downloadBtn = document.getElementById('downloadBtn');
+                            downloadBtn.style.display = 'inline-block';
+                        }
+                    } else {
+                        throw new Error(data.error || 'Unknown error occurred');
+                    }
+                } catch (error) {
+                    console.error(`Error ${isPreview ? 'generating preview' : 'processing file'}:`, error);
+                    showStatusMessage(`Error: ${error.message}`, 'error');
+                } finally {
+                    setTimeout(() => {
+                        progressBar.style.width = '0%';
+                        setTimeout(() => {
+                            progressContainer.style.display = 'none';
+                        }, 300);
+                    }, 1000);
+                }
+            }
+            
+            // Initialize the application
+            document.addEventListener('DOMContentLoaded', function() {
+                // Set up event listeners for preview and process buttons
+                previewBtn.addEventListener('click', () => handlePreviewOrProcess(true));
+                processBtn.addEventListener('click', () => handlePreviewOrProcess(false));
+                
+                // Clear preview button
+                const clearPreviewBtn = document.getElementById('clearPreviewBtn');
+                if (clearPreviewBtn) {
+                    clearPreviewBtn.addEventListener('click', function() {
+                        fileInput.value = '';
+                        uploadedFile = null;
+                        previewContainer.style.display = 'none';
+                        previewContent.innerHTML = '';
+                        outputArea.style.display = 'none';
+                        showStatusMessage('Preview cleared', 'info');
+                    });
+                }
+                
+                // File input change handler
+                fileInput.addEventListener('change', function() {
+                    if (this.files && this.files.length > 0) {
+                        handleFiles(this.files);
+                    }
+                });
+                
+                // Set up drag and drop
+                setupDragAndDrop();
+            });
+            
+            function setupDragAndDrop() {
+                // Add visual feedback for drag over
+                dropzone.addEventListener('dragover', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.classList.add('drag-over');
+                });
+                
+                // Remove visual feedback when leaving
+                ['dragleave', 'dragend', 'drop'].forEach(type => {
+                    dropzone.addEventListener(type, function() {
+                        this.classList.remove('drag-over');
+                    });
+                });
+                
+                // Handle dropped files
+                dropzone.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    const files = e.dataTransfer.files;
+                    if (files.length) {
+                        handleFiles(files);
+                    }
+                });
+            }
+                }
+                
+                try {
+                    const formData = new FormData();
+                    formData.append('previewFile', uploadedFile, uploadedFile.name);
+                    
+                    // Append all parameter values to formData
+                    appendAllParametersToFormData(formData);
+                    
+                    // Show progress indicator
+                    progressContainer.style.display = 'block';
+                    progressBar.style.width = '50%';
+                    
+                    const response = await fetch('/voronoi_stippling/process', {
+                        method: 'POST',
+                        body: formData,
+                        credentials: 'same-origin'
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    progressBar.style.width = '100%';
+                    
+                    if (data.success) {
+                        outputArea.style.display = 'block';
+                        if (data.output_urls && data.output_urls.length > 0) {
+                            let outputHtml = '';
+                            for (const url of data.output_urls) {
+                                outputHtml += `<div><img src="${url}" alt="Result" class="result-image"></div>`;
+                            }
+                            resultContent.innerHTML = outputHtml;
+                        } else {
+                            resultContent.innerHTML = `<img src="${data.output_url}" alt="Result" class="result-image">`;
+                        }
+                        showStatusMessage('Processing completed successfully', 'success');
+                    } else {
+                        throw new Error(data.error || 'Unknown error occurred');
+                    }
+                } catch (error) {
+                    console.error('Error processing file:', error);
+                    showStatusMessage(`Error: ${error.message}`, 'error');
+                    progressContainer.style.display = 'none';
+                    progressBar.style.width = '0%';
+                }
+            });
+            
+            function appendAllParametersToFormData(formData) {
+                // Stippling parameters
+                formData.append('numPointsFactor', document.getElementById('numPointsInput').value);
+                formData.append('lbgIterations', document.getElementById('lbgIterationsInput').value);
+                formData.append('lbgRegularity', document.getElementById('lbgRegularityInput').value);
+                formData.append('stippleRadius', document.getElementById('stippleSizeInput').value);
+                formData.append('stippleSizeVariation', document.getElementById('stippleSizeVariationInput').value);
+                formData.append('edgeEmphasis', document.getElementById('edgeEmphasisInput').value);
+                
+                // Voronoi parameters
+                formData.append('threshold', document.getElementById('thresholdInput').value);
+                formData.append('lineThickness', document.getElementById('lineThicknessInput').value);
+                formData.append('fillMethod', document.getElementById('fillMethod').value);
+                formData.append('cellStippleRatio', document.getElementById('cellStippleRatioInput').value);
+                formData.append('drawKernels', document.getElementById('drawKernels').checked);
+                formData.append('kernelRadius', document.getElementById('kernelRadiusInput').value);
+                formData.append('kernelScale', document.getElementById('kernelScaleInput').value);
+                formData.append('enhancedDarkAreas', document.getElementById('enhancedDarkAreas').checked);
+                
+                // Color parameters
+                formData.append('backgroundColor', document.getElementById('backgroundColorPicker').value);
+                formData.append('outlineColor', document.getElementById('outlineColorPicker').value);
+                formData.append('fillColor', document.getElementById('fillColorPicker').value);
+                formData.append('kernelColor', document.getElementById('kernelColorPicker').value);
+                formData.append('colorPalette', document.getElementById('colorPalette').value);
+                formData.append('rgbStippling', document.getElementById('rgbStippling').checked);
+                
+                // Advanced parameters
+                formData.append('lbgWeightFactor', document.getElementById('lbgWeightFactorInput').value);
+                formData.append('gamma', document.getElementById('gammaInput').value);
+                formData.append('seed', document.getElementById('seed').value);
+            }
+            
+            downloadBtn.addEventListener('click', function() {
+                const resultImage = resultContent.querySelector('img');
+                if (resultImage) {
+                    const link = document.createElement('a');
+                    link.href = resultImage.src;
+                    link.download = `voronoi_stippling_${Date.now()}.png`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                }
+            });
+            
+            function showStatusMessage(message, type) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `status-message ${type}`;
+                messageDiv.textContent = message;
+                statusMessages.appendChild(messageDiv);
+                
+                setTimeout(() => {
+                    messageDiv.style.opacity = '0';
+                    setTimeout(() => {
+                        statusMessages.removeChild(messageDiv);
+                    }, 300);
+                }, 5000);
+            }
+            
+        // Toggle kernel controls visibility
+        const drawKernels = document.getElementById('drawKernels');
+        const kernelControls = document.querySelectorAll('.kernel-controls');
+        
+        if (drawKernels) {
+            drawKernels.addEventListener('change', updateKernelControlsVisibility);
+            // Initial update
+            updateKernelControlsVisibility();
+        }
+    });
+    </script>
+    <script src="{{ url_for('static', filename='preset_styles.js') }}"></script>
+</body>
+</html>
