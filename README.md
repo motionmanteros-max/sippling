@@ -4,50 +4,50 @@
 [![Flask](https://img.shields.io/badge/Flask-2.3+-green.svg)](https://flask.palletsprojects.com)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Voronoi tabanlı stippling efekti uygulayan web uygulaması.**
+**A web application for applying Voronoi-based stippling effects to images.**
 
-Görsellere sanatsal nokta dağılımı (stippling) efekti uygulayan, Lindo-Buzo-Gray algoritması kullanan modern bir Flask uygulaması.
+A modern Flask application that applies artistic stippling (dot distribution) effects to images using the Lindo-Buzo-Gray algorithm.
 
 ![Stippling Effect](examples/stippling1.png)
 
-## ✨ Özellikler
+## ✨ Features
 
-- 📤 **Görsel Yükleme** - JPG, PNG, GIF desteği
-- 🔮 **Voronoi Stippling** - Lindo-Buzo-Gray algoritması tabanlı nokta dağılımı
-- 🎨 **Renk Paletleri** - Çoklu renk desteği
-- 👁️ **Gerçek Zamanlı Önizleme** - Anlık parametre ayarı ve önizleme
-- 🎯 **Stil Presetleri** - Hazır stil ayarları
-- 🔍 **Edge Detection** - Kenar odaklı nokta dağılımı
+- 📤 **Image Upload** - Supports JPG, PNG, GIF
+- 🔮 **Voronoi Stippling** - Dot distribution using LBG algorithm
+- 🎨 **Color Palettes** - Multiple color support
+- 👁️ **Real-time Preview** - Instant parameter adjustment and preview
+- 🎯 **Style Presets** - Ready-to-use style settings
+- 🔍 **Edge Detection** - Edge-focused dot distribution
 
-## 🚀 Hızlı Başlangıç
+## 🚀 Quick Start
 
-### 📋 Gereksinimler
+### 📋 Requirements
 - Python 3.9+
-- OpenCV bağımlılıkları
+- OpenCV dependencies
 
-### 💻 Kurulum
+### 💻 Installation
 
 ```bash
-# Repo'yu klonlayın
-git clone https://github.com/kullaniciadi/sippling.git
+# Clone the repository
+git clone https://github.com/username/sippling.git
 cd sippling
 
-# Virtual env oluşturun
+# Create virtual environment
 python -m venv venv
 
 # Windows
 venv\Scripts\activate
 
-# Bağımlılıkları yükleyin
+# Install dependencies
 pip install -r requirements.txt
 
-# Uygulamayı başlatın
+# Start the application
 python app.py
 ```
 
-Tarayıcıda `http://localhost:8080` adresine gidin.
+Visit `http://localhost:8080` in your browser.
 
-## 🌐 Deploy Seçenekleri
+## 🌐 Deployment Options
 
 ### ☁️ Heroku
 ```bash
@@ -56,25 +56,25 @@ git push heroku main
 ```
 
 ### 🚄 Railway
-GitHub repo'nuzu Railway dashboard'dan import edin. `Procfile` otomatik algılanır.
+Import your GitHub repo from Railway dashboard. `Procfile` is automatically detected.
 
 ### 🎬 Render
 ```bash
-# Render'da Blueprint kullanın
-# Procfile ve runtime.txt otomatik yapılandırılır
+# Use Blueprint on Render
+# Procfile and runtime.txt are auto-configured
 ```
 
-## 📁 Proje Yapısı
+## 📁 Project Structure
 
 ```
 sippling/
-├── app.py                 # Flask ana uygulama
-├── lbg_stippling.py       # LBG stippling algoritması
-├── lulux.py               # Voronoi efekt sınıfı
-├── requirements.txt       # Python bağımlılıkları
-├── Procfile              # Deploy konfigürasyonu
-├── runtime.txt           # Python versiyonu
-├── templates/            # HTML şablonları
+├── app.py                 # Flask main application
+├── lbg_stippling.py       # LBG stippling algorithm
+├── lulux.py               # Voronoi effect class
+├── requirements.txt       # Python dependencies
+├── Procfile              # Deployment configuration
+├── runtime.txt           # Python version
+├── templates/            # HTML templates
 │   ├── index.html
 │   └── voronoi_stippling.html
 └── static/               # CSS, JS, assets
@@ -85,20 +85,20 @@ sippling/
     └── preset_styles.js
 ```
 
-## 🛠️ Teknolojiler
+## 🛠️ Technologies
 
 - **Backend**: Python, Flask, Gunicorn
-- **Görsel İşleme**: OpenCV, NumPy, SciPy
+- **Image Processing**: OpenCV, NumPy, SciPy
 - **Frontend**: HTML5, CSS3, JavaScript (Vanilla)
-- **Algoritma**: Lindo-Buzo-Gray (LBG) quantization
+- **Algorithm**: Lindo-Buzo-Gray (LBG) quantization
 
-## ⚙️ Ortam Değişkenleri
+## ⚙️ Environment Variables
 
-| Değişken | Açıklama | Varsayılan |
-|----------|----------|------------|
-| `PORT` | Uygulama portu | 8080 |
-| `FLASK_DEBUG` | Debug modu | False |
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `PORT` | Application port | 8080 |
+| `FLASK_DEBUG` | Debug mode | False |
 
-## 📄 Lisans
+## 📄 License
 
-MIT License - Detaylar için [LICENSE](LICENSE) dosyasına bakın.
+MIT License - See [LICENSE](LICENSE) file for details.
